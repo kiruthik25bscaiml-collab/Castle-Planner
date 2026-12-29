@@ -333,9 +333,8 @@
     return ((n ^ (n >> 16)) >>> 0) / 4294967295;
   }
 
-  // Three distinct enemy entry routes converging at the central castle
-  const ROUTES = [
-    // West Route (enters left edge, crosses west bridge)
+  // Three distinct enemy entry routes converging at the central castle (Level 1)
+  const LEVEL_1_ROUTES = [
     [
       { c: 0, r: 9 },
       { c: 4, r: 9 },
@@ -344,7 +343,6 @@
       { c: 11, r: 9 },
       { c: 14, r: 9 },
     ],
-    // North-East Route (enters top-right, crosses east bridge)
     [
       { c: 31, r: 3 },
       { c: 27, r: 3 },
@@ -353,7 +351,6 @@
       { c: 20, r: 8 },
       { c: 17, r: 8 },
     ],
-    // South-East Route (enters bottom-right, crosses east bridge)
     [
       { c: 31, r: 14 },
       { c: 26, r: 14 },
@@ -363,6 +360,44 @@
       { c: 17, r: 9 },
     ],
   ];
+
+  // Four winding, less predictable enemy routes (Level 2: Whispering Woods)
+  const LEVEL_2_ROUTES = [
+    [
+      { c: 0, r: 3 },
+      { c: 5, r: 3 },
+      { c: 5, r: 6 },
+      { c: 11, r: 6 },
+      { c: 11, r: 9 },
+      { c: 14, r: 9 },
+    ],
+    [
+      { c: 0, r: 14 },
+      { c: 6, r: 14 },
+      { c: 6, r: 11 },
+      { c: 11, r: 11 },
+      { c: 11, r: 9 },
+      { c: 14, r: 9 },
+    ],
+    [
+      { c: 31, r: 3 },
+      { c: 26, r: 3 },
+      { c: 26, r: 5 },
+      { c: 20, r: 5 },
+      { c: 20, r: 8 },
+      { c: 17, r: 8 },
+    ],
+    [
+      { c: 31, r: 14 },
+      { c: 26, r: 14 },
+      { c: 26, r: 12 },
+      { c: 20, r: 12 },
+      { c: 20, r: 9 },
+      { c: 17, r: 9 },
+    ],
+  ];
+
+  let ROUTES = LEVEL_1_ROUTES;
 
   // Expand route waypoints into a tile set for road rendering & collision
   const roadTiles = new Set();
@@ -376,11 +411,17 @@
       roadTiles.add(`${c},${r}`);
     }
   }
-  ROUTES.forEach((route) => {
-    for (let i = 0; i < route.length - 1; i++) {
-      markRoadSegment(route[i], route[i + 1]);
-    }
-  });
+
+  function rebuildMapForLevel(lvlNum) {
+    ROUTES = lvlNum >= 2 ? LEVEL_2_ROUTES : LEVEL_1_ROUTES;
+    roadTiles.clear();
+    ROUTES.forEach((route) => {
+      for (let i = 0; i < route.length - 1; i++) {
+        markRoadSegment(route[i], route[i + 1]);
+      }
+    });
+  }
+  rebuildMapForLevel(1);
 
   // Winding rivers on the West and East flanks of the central castle
   const riverTiles = new Set();
@@ -466,6 +507,7 @@
   };
 
   function resetGame() {
+    rebuildMapForLevel(selectedLevel);
     const lvl = LEVELS[selectedLevel];
     state = {
       hp: lvl.hp,
@@ -1026,11 +1068,17 @@
           if (!roadTiles.has(`${c},${r - 1}`) && !riverTiles.has(`${c},${r - 1}`)) ctx.fillRect(x, y, TILE, 1);
           if (!roadTiles.has(`${c},${r + 1}`) && !riverTiles.has(`${c},${r + 1}`)) ctx.fillRect(x, y + TILE - 1, TILE, 1);
         } else {
-          // Clean checkerboard pixel grass
-          ctx.fillStyle = (c + r) % 2 === 0 ? "#5f9642" : "#588c3d";
+          // Clean checkerboard pixel grass (darker mossy palette on Level 2)
+          const isWoods = selectedLevel === 2;
+          const isCitadel = selectedLevel === 3;
+          ctx.fillStyle = isWoods
+            ? ((c + r) % 2 === 0 ? "#467537" : "#3f6b31")
+            : isCitadel
+            ? ((c + r) % 2 === 0 ? "#5a6650" : "#515c48")
+            : ((c + r) % 2 === 0 ? "#5f9642" : "#588c3d");
           ctx.fillRect(x, y, TILE, TILE);
           if (h > 0.78) {
-            ctx.fillStyle = "#73ad50";
+            ctx.fillStyle = isWoods ? "#568a44" : "#73ad50";
             ctx.fillRect(x + 4, y + 6, 1, 2);
             ctx.fillRect(x + 10, y + 11, 1, 2);
           } else if (h < 0.08 && !BUILD_PLOTS.has(key)) {
