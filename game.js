@@ -602,7 +602,6 @@
     goldEl.textContent = selectedLevel === 2 ? `${state.gold}/120` : state.gold;
     scoreEl.textContent = state.score || 0;
     waveEl.textContent = `${state.wave}/${lvl.maxWaves}`;
-    const lvl = LEVELS[selectedLevel];
     enemyCountEl.textContent = state.enemies.length + state.spawnQueue.length;
     timerEl.textContent = formatTime(Math.max(0, (lvl.timeLimit || 180) - state.time));
     // Update live level-scaled costs & highlight unaffordable structures
