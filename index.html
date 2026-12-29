@@ -7,13 +7,121 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="game-shell">
+  <!-- Main Menu Screen -->
+  <div id="mainMenu" class="menu-screen">
+    <canvas id="menuBg" width="512" height="288"></canvas>
+    <div class="menu-vignette"></div>
+
+    <div class="menu-content">
+      <div class="menu-title-wrap">
+        <div class="crest-line"></div>
+        <h1 class="menu-title">CASTLE PLANNER</h1>
+        <p class="menu-subtitle">DEFEND THE REALM</p>
+        <div class="crest-line"></div>
+      </div>
+
+      <nav class="menu-buttons" aria-label="Main Menu">
+        <button id="playBtn" class="menu-btn menu-btn-play">▶ PLAY</button>
+        <button id="levelsBtn" class="menu-btn">LEVEL SELECTION</button>
+        <button id="instructionsBtn" class="menu-btn">INSTRUCTIONS</button>
+        <button id="soundBtn" class="menu-btn">SOUND SETTINGS</button>
+        <button id="exitBtn" class="menu-btn menu-btn-exit">EXIT</button>
+      </nav>
+
+      <div class="selected-level-pill" id="selectedLevelLabel">
+        Selected: Level 1 — Green Meadow
+      </div>
+    </div>
+
+    <!-- Level Selection Modal -->
+    <div id="levelsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="levelsTitle">
+      <div class="modal-card">
+        <h2 id="levelsTitle">LEVEL SELECTION</h2>
+        <div class="level-list">
+          <button class="level-card active" data-level="1">
+            <span class="level-name">1. Green Meadow</span>
+            <span class="level-meta">Easy • 120 Gold • Balanced Waves</span>
+          </button>
+          <button class="level-card" data-level="2">
+            <span class="level-name">2. Whispering Woods</span>
+            <span class="level-meta">Normal • 100 Gold • Faster Raiders</span>
+          </button>
+          <button class="level-card" data-level="3">
+            <span class="level-name">3. Iron Citadel</span>
+            <span class="level-meta">Hard • 90 Gold • Tough Siege Waves</span>
+          </button>
+        </div>
+        <div class="modal-actions">
+          <button class="btn modal-close" data-close="levelsModal">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instructions Modal -->
+    <div id="instructionsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="instructionsTitle">
+      <div class="modal-card">
+        <h2 id="instructionsTitle">INSTRUCTIONS</h2>
+        <ul class="instructions-list">
+          <li><strong>Place Towers:</strong> Click any open green grass tile to build an Archer Tower (40g).</li>
+          <li><strong>Start Battle:</strong> Press <em>Send Wave</em> to unleash enemies from the eastern routes.</li>
+          <li><strong>Earn Gold:</strong> Defeated enemies drop gold to expand your defenses.</li>
+          <li><strong>Protect the Gate:</strong> Stop enemies before they breach the castle gatehouse.</li>
+          <li><strong>Controls:</strong> Use <em>Pause</em>, <em>1x/2x Speed</em>, or <em>Reset</em> anytime.</li>
+        </ul>
+        <div class="modal-actions">
+          <button class="btn modal-close" data-close="instructionsModal">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sound Settings Modal -->
+    <div id="soundModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="soundTitle">
+      <div class="modal-card">
+        <h2 id="soundTitle">SOUND SETTINGS</h2>
+        <div class="setting-row">
+          <label for="sfxToggle">Sound Effects (SFX)</label>
+          <input id="sfxToggle" type="checkbox" checked />
+        </div>
+        <div class="setting-row">
+          <label for="sfxVolume">SFX Volume: <span id="sfxVolText">70%</span></label>
+          <input id="sfxVolume" type="range" min="0" max="100" value="70" />
+        </div>
+        <div class="setting-row">
+          <label for="musicToggle">Ambient Music</label>
+          <input id="musicToggle" type="checkbox" />
+        </div>
+        <div class="setting-row">
+          <label for="musicVolume">Music Volume: <span id="musicVolText">40%</span></label>
+          <input id="musicVolume" type="range" min="0" max="100" value="40" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn" id="testSoundBtn">Test Sound</button>
+          <button class="btn modal-close" data-close="soundModal">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Exit Modal -->
+    <div id="exitModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="exitTitle">
+      <div class="modal-card modal-center">
+        <h2 id="exitTitle">FAREWELL, COMMANDER</h2>
+        <p class="exit-text">Thanks for playing Castle Planner.<br />You may safely close this browser tab.</p>
+        <div class="modal-actions">
+          <button class="btn btn-primary modal-close" data-close="exitModal">Return to Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Game Screen -->
+  <div id="gameScreen" class="game-shell hidden">
     <header class="hud-bar">
       <div class="title-group">
         <h1>CASTLE PLANNER</h1>
         <span class="badge" id="statusBadge">READY</span>
       </div>
       <div class="stats-group">
+        <div class="stat"><span class="label">LVL</span><span id="levelValue">1</span></div>
         <div class="stat"><span class="label">HP</span><span id="hpValue">20</span></div>
         <div class="stat"><span class="label">GOLD</span><span id="goldValue">120</span></div>
         <div class="stat"><span class="label">WAVE</span><span id="waveValue">0</span></div>
@@ -31,6 +139,7 @@
         <button id="pauseBtn" class="btn">Pause</button>
         <button id="speedBtn" class="btn">1x Speed</button>
         <button id="resetBtn" class="btn">Reset</button>
+        <button id="menuReturnBtn" class="btn">Menu</button>
       </div>
       <div class="controls-right">
         <span class="hint" id="hintText">Click a green meadow plot to place an Archer Tower (40g)</span>

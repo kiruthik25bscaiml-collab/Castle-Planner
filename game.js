@@ -12,6 +12,30 @@
   const TOWER_COST = 40;
 
   // UI elements
+  const mainMenu = document.getElementById("mainMenu");
+  const gameScreen = document.getElementById("gameScreen");
+  const menuBg = document.getElementById("menuBg");
+  const menuCtx = menuBg.getContext("2d");
+  menuCtx.imageSmoothingEnabled = false;
+
+  const playBtn = document.getElementById("playBtn");
+  const levelsBtn = document.getElementById("levelsBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const soundBtn = document.getElementById("soundBtn");
+  const exitBtn = document.getElementById("exitBtn");
+  const menuReturnBtn = document.getElementById("menuReturnBtn");
+  const selectedLevelLabel = document.getElementById("selectedLevelLabel");
+  const levelCards = document.querySelectorAll(".level-card");
+
+  const sfxToggle = document.getElementById("sfxToggle");
+  const sfxVolume = document.getElementById("sfxVolume");
+  const sfxVolText = document.getElementById("sfxVolText");
+  const musicToggle = document.getElementById("musicToggle");
+  const musicVolume = document.getElementById("musicVolume");
+  const musicVolText = document.getElementById("musicVolText");
+  const testSoundBtn = document.getElementById("testSoundBtn");
+
+  const levelEl = document.getElementById("levelValue");
   const hpEl = document.getElementById("hpValue");
   const goldEl = document.getElementById("goldValue");
   const waveEl = document.getElementById("waveValue");
@@ -22,6 +46,203 @@
   const pauseBtn = document.getElementById("pauseBtn");
   const speedBtn = document.getElementById("speedBtn");
   const resetBtn = document.getElementById("resetBtn");
+
+  // Level presets
+  const LEVELS = {
+    1: { name: "Green Meadow", gold: 120, hp: 20, speedBonus: 0, hpScale: 1.0 },
+    2: { name: "Whispering Woods", gold: 100, hp: 18, speedBonus: 8, hpScale: 1.2 },
+    3: { name: "Iron Citadel", gold: 90, hp: 15, speedBonus: 12, hpScale: 1.45 },
+  };
+  let selectedLevel = 1;
+  let inMenu = true;
+
+  // Lightweight Web Audio API sound effects
+  let audioCtx = null;
+  function playTone(freq, duration, type = "square", gainScale = 0.12) {
+    if (!sfxToggle.checked) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      const vol = (Number(sfxVolume.value) / 100) * gainScale;
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {
+      // Audio unavailable
+    }
+  }
+
+  // Modal helpers
+  function openModal(id) {
+    playTone(520, 0.06, "triangle", 0.1);
+    document.getElementById(id).classList.remove("hidden");
+  }
+  function closeModal(id) {
+    playTone(360, 0.05, "triangle", 0.08);
+    document.getElementById(id).classList.add("hidden");
+  }
+
+  document.querySelectorAll(".modal-close").forEach((btn) => {
+    btn.addEventListener("click", () => closeModal(btn.dataset.close));
+  });
+
+  levelsBtn.addEventListener("click", () => openModal("levelsModal"));
+  instructionsBtn.addEventListener("click", () => openModal("instructionsModal"));
+  soundBtn.addEventListener("click", () => openModal("soundModal"));
+  exitBtn.addEventListener("click", () => openModal("exitModal"));
+  testSoundBtn.addEventListener("click", () => playTone(660, 0.14, "square", 0.12));
+
+  sfxVolume.addEventListener("input", () => {
+    sfxVolText.textContent = `${sfxVolume.value}%`;
+  });
+  musicVolume.addEventListener("input", () => {
+    musicVolText.textContent = `${musicVolume.value}%`;
+  });
+
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      levelCards.forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      selectedLevel = Number(card.dataset.level);
+      const lvl = LEVELS[selectedLevel];
+      selectedLevelLabel.textContent = `Selected: Level ${selectedLevel} — ${lvl.name}`;
+      playTone(440 + selectedLevel * 80, 0.08, "triangle", 0.1);
+    });
+  });
+
+  playBtn.addEventListener("click", () => {
+    playTone(580, 0.12, "square", 0.12);
+    inMenu = false;
+    mainMenu.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+    resetGame();
+  });
+
+  menuReturnBtn.addEventListener("click", () => {
+    playTone(380, 0.08, "triangle", 0.1);
+    inMenu = true;
+    gameScreen.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+
+  // Animated Menu Background (clouds, medieval castle silhouette, waving flags)
+  const menuClouds = [
+    { x: 40, y: 34, w: 66, h: 16, spd: 8 },
+    { x: 210, y: 22, w: 84, h: 18, spd: 6 },
+    { x: 390, y: 48, w: 58, h: 14, spd: 10 },
+    { x: 120, y: 74, w: 52, h: 12, spd: 7 },
+    { x: 310, y: 80, w: 72, h: 15, spd: 5 },
+  ];
+
+  function drawMenuFlag(x, y, color, time, phase) {
+    const wave = Math.sin(time * 5 + phase) > 0 ? 1 : 0;
+    menuCtx.fillStyle = "#2b1d14";
+    menuCtx.fillRect(x, y, 2, 22);
+    menuCtx.fillStyle = color;
+    menuCtx.fillRect(x + 2, y + 1, 14, 7);
+    menuCtx.fillRect(x + 15, y + 1 + wave, 4, 6);
+    menuCtx.fillStyle = "#f2c14e";
+    menuCtx.fillRect(x + 6, y + 3, 4, 3);
+  }
+
+  function renderMenuBackground(dt) {
+    const t = performance.now() / 1000;
+    const W = menuBg.width;
+    const H = menuBg.height;
+
+    // Sky gradient bands (clean pixel sunset)
+    menuCtx.fillStyle = "#1f2a44";
+    menuCtx.fillRect(0, 0, W, 62);
+    menuCtx.fillStyle = "#364466";
+    menuCtx.fillRect(0, 62, W, 48);
+    menuCtx.fillStyle = "#695c73";
+    menuCtx.fillRect(0, 110, W, 38);
+    menuCtx.fillStyle = "#b57452";
+    menuCtx.fillRect(0, 148, W, 34);
+    menuCtx.fillStyle = "#e0a458";
+    menuCtx.fillRect(0, 182, W, 32);
+
+    // Warm sun behind hills
+    menuCtx.fillStyle = "#f7d581";
+    menuCtx.fillRect(234, 152, 44, 44);
+    menuCtx.fillStyle = "#fff0bf";
+    menuCtx.fillRect(240, 158, 32, 32);
+
+    // Animated drifting clouds
+    for (const c of menuClouds) {
+      c.x += c.spd * dt;
+      if (c.x > W + 20) c.x = -c.w - 20;
+      const cx = Math.round(c.x);
+      menuCtx.fillStyle = "rgba(255, 244, 224, 0.72)";
+      menuCtx.fillRect(cx, c.y + 4, c.w, c.h - 4);
+      menuCtx.fillRect(cx + 10, c.y, c.w - 20, 6);
+      menuCtx.fillStyle = "rgba(219, 195, 178, 0.45)";
+      menuCtx.fillRect(cx + 4, c.y + c.h - 3, c.w - 8, 3);
+    }
+
+    // Distant hills
+    menuCtx.fillStyle = "#3d4d3e";
+    menuCtx.fillRect(0, 198, W, 90);
+    menuCtx.fillRect(40, 186, 120, 18);
+    menuCtx.fillRect(320, 182, 160, 22);
+
+    // Ground meadow
+    menuCtx.fillStyle = "#2d4029";
+    menuCtx.fillRect(0, 226, W, 62);
+
+    // Grand medieval castle silhouette (left & right towers + keep)
+    const castleX = 76;
+    const castleY = 122;
+    // Curtain walls
+    menuCtx.fillStyle = "#3e424a";
+    menuCtx.fillRect(castleX, castleY + 56, 360, 56);
+    menuCtx.fillStyle = "#525761";
+    menuCtx.fillRect(castleX + 4, castleY + 60, 352, 48);
+    // Battlements
+    for (let bx = castleX; bx < castleX + 360; bx += 16) {
+      menuCtx.fillStyle = "#3e424a";
+      menuCtx.fillRect(bx, castleY + 48, 8, 8);
+    }
+
+    // Left outer tower
+    menuCtx.fillStyle = "#373b42";
+    menuCtx.fillRect(castleX - 18, castleY + 12, 46, 100);
+    menuCtx.fillStyle = "#4d525c";
+    menuCtx.fillRect(castleX - 14, castleY + 16, 38, 96);
+    // Right outer tower
+    menuCtx.fillStyle = "#373b42";
+    menuCtx.fillRect(castleX + 332, castleY + 12, 46, 100);
+    menuCtx.fillStyle = "#4d525c";
+    menuCtx.fillRect(castleX + 336, castleY + 16, 38, 96);
+
+    // Central keep
+    menuCtx.fillStyle = "#32363d";
+    menuCtx.fillRect(castleX + 132, castleY - 22, 96, 134);
+    menuCtx.fillStyle = "#4a4f59";
+    menuCtx.fillRect(castleX + 136, castleY - 18, 88, 128);
+    // Keep arched gate
+    menuCtx.fillStyle = "#1c1815";
+    menuCtx.fillRect(castleX + 166, castleY + 76, 28, 36);
+    // Warm lit castle windows
+    const glow = Math.sin(t * 4) > 0 ? "#ffd966" : "#f2b844";
+    menuCtx.fillStyle = glow;
+    menuCtx.fillRect(castleX + 150, castleY + 8, 8, 14);
+    menuCtx.fillRect(castleX + 202, castleY + 8, 8, 14);
+    menuCtx.fillRect(castleX + 176, castleY + 28, 8, 14);
+    menuCtx.fillRect(castleX + 2, castleY + 42, 6, 10);
+    menuCtx.fillRect(castleX + 352, castleY + 42, 6, 10);
+
+    // Animated flags on towers and keep
+    drawMenuFlag(castleX + 4, castleY - 10, "#c93b2e", t, 0);
+    drawMenuFlag(castleX + 179, castleY - 44, "#c93b2e", t, 1.5);
+    drawMenuFlag(castleX + 354, castleY - 10, "#c93b2e", t, 3.0);
+  }
 
   // Deterministic pseudo-random helper for stable pixel-art texture
   function hash(x, y) {
@@ -128,9 +349,10 @@
   };
 
   function resetGame() {
+    const lvl = LEVELS[selectedLevel];
     state = {
-      hp: 20,
-      gold: 120,
+      hp: lvl.hp,
+      gold: lvl.gold,
       wave: 0,
       paused: false,
       speed: 1,
@@ -150,6 +372,7 @@
   }
 
   function updateHUD() {
+    levelEl.textContent = selectedLevel;
     hpEl.textContent = state.hp;
     goldEl.textContent = state.gold;
     waveEl.textContent = state.wave;
@@ -170,15 +393,18 @@
 
   function startWave() {
     if (state.gameOver) return;
+    const lvl = LEVELS[selectedLevel];
     state.wave += 1;
+    playTone(220, 0.16, "sawtooth", 0.08);
     const count = 4 + state.wave * 2;
     for (let i = 0; i < count; i++) {
       const routeIdx = i % 2;
+      const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale);
       state.spawnQueue.push({
         routeIdx,
-        hp: 24 + state.wave * 10,
-        maxHp: 24 + state.wave * 10,
-        speed: 24 + Math.min(state.wave * 2, 16),
+        hp: baseHp,
+        maxHp: baseHp,
+        speed: 24 + lvl.speedBonus + Math.min(state.wave * 2, 16),
         reward: 10 + state.wave,
       });
     }
@@ -734,10 +960,14 @@
     const rawDt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
-    if (!state.paused && !state.gameOver) {
-      update(rawDt * state.speed);
+    if (inMenu) {
+      renderMenuBackground(rawDt);
+    } else {
+      if (!state.paused && !state.gameOver) {
+        update(rawDt * state.speed);
+      }
+      render();
     }
-    render();
 
     // Update FPS display twice per second
     frames += 1;
