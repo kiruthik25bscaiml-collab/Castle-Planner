@@ -61,6 +61,10 @@
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const victoryReplayBtn = document.getElementById("victoryReplayBtn");
   const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const tutorialBanner = document.getElementById("tutorialBanner");
   const tutorialText = document.getElementById("tutorialText");
   const tutorialSkipBtn = document.getElementById("tutorialSkipBtn");
@@ -143,9 +147,9 @@
 
   // Level presets
   const LEVELS = {
-    1: { name: "Green Meadow", gold: 160, hp: 20, speedBonus: 0, hpScale: 1.0, maxWaves: 3 },
-    2: { name: "Whispering Woods", gold: 120, hp: 18, speedBonus: 8, hpScale: 1.2, maxWaves: 4 },
-    3: { name: "Iron Citadel", gold: 100, hp: 15, speedBonus: 12, hpScale: 1.45, maxWaves: 5 },
+    1: { name: "Green Meadow", gold: 160, hp: 20, speedBonus: 0, hpScale: 1.0, maxWaves: 3, timeLimit: 180 },
+    2: { name: "Whispering Woods", gold: 120, hp: 18, speedBonus: 8, hpScale: 1.2, maxWaves: 4, timeLimit: 240 },
+    3: { name: "Iron Citadel", gold: 100, hp: 15, speedBonus: 12, hpScale: 1.45, maxWaves: 5, timeLimit: 300 },
   };
   let selectedLevel = 1;
   let inMenu = true;
@@ -559,6 +563,7 @@
     };
     defeatOverlay.classList.add("hidden");
     victoryOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
     tutorialStep = 0;
     tutorialDismissed = false;
     speedBtn.textContent = "1x Speed";
@@ -597,8 +602,9 @@
     goldEl.textContent = selectedLevel === 2 ? `${state.gold}/120` : state.gold;
     scoreEl.textContent = state.score || 0;
     waveEl.textContent = `${state.wave}/${lvl.maxWaves}`;
+    const lvl = LEVELS[selectedLevel];
     enemyCountEl.textContent = state.enemies.length + state.spawnQueue.length;
-    timerEl.textContent = formatTime(state.time);
+    timerEl.textContent = formatTime(Math.max(0, (lvl.timeLimit || 180) - state.time));
     // Update live level-scaled costs & highlight unaffordable structures
     buildBtns.forEach((btn) => {
       const type = btn.dataset.structure;
@@ -690,9 +696,28 @@
     playTone(showRoutes ? 520 : 360, 0.05, "triangle", 0.08);
   });
   pauseBtn.addEventListener("click", () => {
+    if (state.gameOver || state.victory) return;
     state.paused = !state.paused;
     pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    pauseOverlay.classList.toggle("hidden", !state.paused);
     updateHUD();
+  });
+  resumeBtn.addEventListener("click", () => {
+    state.paused = false;
+    pauseBtn.textContent = "Pause";
+    pauseOverlay.classList.add("hidden");
+    updateHUD();
+  });
+  pauseRestartBtn.addEventListener("click", () => {
+    playTone(520, 0.08, "triangle", 0.1);
+    resetGame();
+  });
+  pauseMenuBtn.addEventListener("click", () => {
+    playTone(380, 0.08, "triangle", 0.1);
+    pauseOverlay.classList.add("hidden");
+    inMenu = true;
+    gameScreen.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
   });
   speedBtn.addEventListener("click", () => {
     state.speed = state.speed === 1 ? 2 : 1;
@@ -881,6 +906,18 @@
         pt.life -= dt;
         if (pt.life <= 0) state.particles.splice(i, 1);
       }
+      return;
+    }
+
+    // Check countdown timer expiry (lose condition)
+    const activeLvl = LEVELS[selectedLevel];
+    const remaining = (activeLvl.timeLimit || 180) - state.time;
+    if (!state.gameOver && !state.victory && remaining <= 0) {
+      state.gameOver = true;
+      state.destructionTimer = 0.2;
+      defeatStats.textContent = `Time expired on Wave ${state.wave}/${activeLvl.maxWaves}!`;
+      playTone(110, 0.4, "sawtooth", 0.14);
+      updateHUD();
       return;
     }
 
@@ -1738,8 +1775,9 @@
     frames += 1;
     fpsTimer += rawDt;
     if (fpsTimer >= 0.5) {
+      const activeLvl = LEVELS[selectedLevel];
       fpsEl.textContent = Math.round(frames / fpsTimer);
-      timerEl.textContent = formatTime(state.time);
+      timerEl.textContent = formatTime(Math.max(0, (activeLvl.timeLimit || 180) - state.time));
       enemyCountEl.textContent = state.enemies.length + state.spawnQueue.length;
       frames = 0;
       fpsTimer = 0;
