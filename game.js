@@ -124,8 +124,8 @@
   // Level-based structure cost multiplier (Level 2+ is strictly more expensive)
   function getStructureCost(type) {
     const base = STRUCTURES[type]?.cost || 0;
-    if (selectedLevel === 2) return Math.round(base * 1.4);
-    if (selectedLevel === 3) return Math.round(base * 1.5);
+    if (selectedLevel === 2) return Math.round(base * 1.35);
+    if (selectedLevel === 3) return Math.round(base * 1.45);
     return base;
   }
 
@@ -145,11 +145,11 @@
     });
   });
 
-  // Level presets
+  // Level presets (balanced for fair medium difficulty)
   const LEVELS = {
     1: { name: "Green Meadow", gold: 160, hp: 20, speedBonus: 0, hpScale: 1.0, maxWaves: 3, timeLimit: 180 },
-    2: { name: "Whispering Woods", gold: 120, hp: 18, speedBonus: 8, hpScale: 1.2, maxWaves: 4, timeLimit: 240 },
-    3: { name: "Iron Citadel", gold: 100, hp: 15, speedBonus: 12, hpScale: 1.45, maxWaves: 5, timeLimit: 300 },
+    2: { name: "Whispering Woods", gold: 140, hp: 18, speedBonus: 6, hpScale: 1.15, maxWaves: 4, timeLimit: 240 },
+    3: { name: "Iron Citadel", gold: 120, hp: 16, speedBonus: 10, hpScale: 1.35, maxWaves: 5, timeLimit: 300 },
   };
   let selectedLevel = 1;
   let inMenu = true;
@@ -599,7 +599,7 @@
     const lvl = LEVELS[selectedLevel];
     levelEl.textContent = selectedLevel;
     hpEl.textContent = `${state.hp}/${state.maxHp}`;
-    goldEl.textContent = selectedLevel === 2 ? `${state.gold}/120` : state.gold;
+    goldEl.textContent = selectedLevel === 2 ? `${state.gold}/140` : state.gold;
     scoreEl.textContent = state.score || 0;
     waveEl.textContent = `${state.wave}/${lvl.maxWaves}`;
     enemyCountEl.textContent = state.enemies.length + state.spawnQueue.length;
@@ -865,9 +865,9 @@
       r: tile.r,
       x: tile.c * TILE + TILE / 2,
       y: tile.r * TILE + TILE / 2,
-      range: selectedStructure === "tower" ? 64 : 0,
+      range: selectedStructure === "tower" ? 68 : 0,
       cooldown: 0,
-      fireRate: 0.75,
+      fireRate: 0.7,
       charges: selectedStructure === "trap" ? 3 : 0,
       hp: selectedStructure === "barrier" ? 60 : selectedStructure === "wall" ? 80 : 0,
       maxHp: selectedStructure === "barrier" ? 60 : selectedStructure === "wall" ? 80 : 0,
