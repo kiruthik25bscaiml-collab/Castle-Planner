@@ -397,7 +397,18 @@
     ],
   ];
 
-  let ROUTES = LEVEL_1_ROUTES;
+  // Interactive environmental switches (Level 2: Whispering Woods)
+  let switches = [];
+  function resetSwitches() {
+    if (selectedLevel === 2) {
+      switches = [
+        { id: "westBridge", c: 10, r: 8, active: false, label: "West Bridge Raised" },
+        { id: "eastGate",   c: 21, r: 7, active: false, label: "East Iron Gate Closed" },
+      ];
+    } else {
+      switches = [];
+    }
+  }
 
   // Expand route waypoints into a tile set for road rendering & collision
   const roadTiles = new Set();
@@ -421,6 +432,7 @@
       }
     });
   }
+  let ROUTES = LEVEL_1_ROUTES;
   rebuildMapForLevel(1);
 
   // Winding rivers on the West and East flanks of the central castle
@@ -508,6 +520,7 @@
 
   function resetGame() {
     rebuildMapForLevel(selectedLevel);
+    resetSwitches();
     const lvl = LEVELS[selectedLevel];
     state = {
       hp: lvl.hp,
@@ -723,9 +736,22 @@
     state.hoverTile = null;
   });
   canvas.addEventListener("click", (evt) => {
-    if (state.gameOver) return;
+    if (state.gameOver || state.victory) return;
     const tile = screenToTile(evt);
     if (!tile) return;
+
+    // Check if clicking an interactive environmental switch (Level 2)
+    const sw = switches.find((s) => s.c === tile.c && s.r === tile.r);
+    if (sw) {
+      sw.active = !sw.active;
+      playTone(sw.active ? 620 : 340, 0.1, "square", 0.1);
+      spawnParticles(sw.c * TILE + 8, sw.r * TILE + 8, "#f2c14e", 8);
+      hintText.textContent = sw.active
+        ? `Switch activated: ${sw.label}! Enemies slowed in that choke point.`
+        : `Switch deactivated: Path reopened.`;
+      return;
+    }
+
     const def = STRUCTURES[selectedStructure];
     if (!canBuildAt(tile.c, tile.r, selectedStructure)) {
       hintText.textContent = `Invalid tile! ${def.name} must be placed on an open ${def.placeOn} tile.`;
@@ -897,6 +923,17 @@
           }
         }
         continue;
+      }
+
+      // Apply Level 2 environmental switch slow zones (raised bridge / closed gate)
+      for (const sw of switches) {
+        if (!sw.active) continue;
+        if (sw.id === "westBridge" && e.x > 7.5 * TILE && e.x < 10.5 * TILE) {
+          speedMult = Math.min(speedMult, 0.38);
+        }
+        if (sw.id === "eastGate" && e.x > 21.5 * TILE && e.x < 24.5 * TILE) {
+          speedMult = Math.min(speedMult, 0.35);
+        }
       }
 
       const step = e.speed * speedMult * dt;
@@ -1512,6 +1549,44 @@
     ctx.restore();
   }
 
+  function drawSwitches() {
+    for (const sw of switches) {
+      const x = sw.c * TILE;
+      const y = sw.r * TILE;
+      // Glowing base plate
+      ctx.fillStyle = sw.active ? "#f2c14e" : "#7a828c";
+      ctx.fillRect(x + 2, y + 6, 12, 8);
+      ctx.fillStyle = "#2b2620";
+      ctx.fillRect(x + 4, y + 8, 8, 4);
+      // Lever handle tilted left (off) or right (on)
+      ctx.fillStyle = sw.active ? "#6be053" : "#e05343";
+      if (sw.active) {
+        ctx.fillRect(x + 9, y + 2, 2, 7);
+        ctx.fillRect(x + 8, y + 1, 4, 2);
+      } else {
+        ctx.fillRect(x + 5, y + 2, 2, 7);
+        ctx.fillRect(x + 4, y + 1, 4, 2);
+      }
+
+      // Draw active bridge/gate visual effect on the battlefield
+      if (sw.active && sw.id === "westBridge") {
+        ctx.fillStyle = "rgba(59, 118, 168, 0.72)";
+        ctx.fillRect(8 * TILE, 5 * TILE, 2 * TILE, 7 * TILE);
+        ctx.fillStyle = "#d8f0ff";
+        ctx.fillRect(8 * TILE + 4, 6 * TILE + 2, 8, 2);
+        ctx.fillRect(8 * TILE + 12, 11 * TILE + 2, 8, 2);
+      }
+      if (sw.active && sw.id === "eastGate") {
+        ctx.fillStyle = "rgba(40, 38, 36, 0.78)";
+        ctx.fillRect(22 * TILE, 4 * TILE, TILE, 9 * TILE);
+        ctx.fillStyle = "#f2c14e";
+        for (let gy = 5 * TILE; gy < 13 * TILE; gy += 16) {
+          ctx.fillRect(22 * TILE + 6, gy, 4, 10);
+        }
+      }
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -1524,6 +1599,7 @@
 
     drawGrassAndRoads();
     drawPredictedRoutes();
+    drawSwitches();
     drawCastle();
     DECORATIONS.forEach(drawDecoration);
     TREES.forEach(drawTree);
