@@ -52,6 +52,12 @@
   const defeatStats = document.getElementById("defeatStats");
   const retryBtn = document.getElementById("retryBtn");
   const defeatMenuBtn = document.getElementById("defeatMenuBtn");
+  const victoryOverlay = document.getElementById("victoryOverlay");
+  const victoryStars = document.getElementById("victoryStars");
+  const victoryStats = document.getElementById("victoryStats");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const victoryReplayBtn = document.getElementById("victoryReplayBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
   const tutorialBanner = document.getElementById("tutorialBanner");
   const tutorialText = document.getElementById("tutorialText");
   const tutorialSkipBtn = document.getElementById("tutorialSkipBtn");
@@ -125,9 +131,9 @@
 
   // Level presets
   const LEVELS = {
-    1: { name: "Green Meadow", gold: 120, hp: 20, speedBonus: 0, hpScale: 1.0 },
-    2: { name: "Whispering Woods", gold: 100, hp: 18, speedBonus: 8, hpScale: 1.2 },
-    3: { name: "Iron Citadel", gold: 90, hp: 15, speedBonus: 12, hpScale: 1.45 },
+    1: { name: "Green Meadow", gold: 160, hp: 20, speedBonus: 0, hpScale: 1.0, maxWaves: 3 },
+    2: { name: "Whispering Woods", gold: 120, hp: 18, speedBonus: 8, hpScale: 1.2, maxWaves: 4 },
+    3: { name: "Iron Citadel", gold: 100, hp: 15, speedBonus: 12, hpScale: 1.45, maxWaves: 5 },
   };
   let selectedLevel = 1;
   let inMenu = true;
@@ -469,6 +475,7 @@
       paused: false,
       speed: 1,
       gameOver: false,
+      victory: false,
       destructionTimer: 0,
       hitFlash: 0,
       shakeTimer: 0,
@@ -482,12 +489,30 @@
       spawnTimer: 0,
     };
     defeatOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
     tutorialStep = 0;
     tutorialDismissed = false;
     speedBtn.textContent = "1x Speed";
     pauseBtn.textContent = "Pause";
     updateHUD();
     updateTutorialUI();
+  }
+
+  function showVictoryScreen() {
+    if (state.victory) return;
+    state.victory = true;
+    const hpRatio = state.hp / state.maxHp;
+    let stars = 1;
+    if (hpRatio >= 0.8 && state.gold >= 40) stars = 3;
+    else if (hpRatio >= 0.6 || state.gold >= 40) stars = 2;
+
+    victoryStars.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+    victoryStats.textContent = `Castle HP: ${state.hp}/${state.maxHp} • Unused Gold: ${state.gold}g`;
+    nextLevelBtn.style.display = selectedLevel < 3 ? "" : "none";
+    victoryOverlay.classList.remove("hidden");
+    playTone(660, 0.14, "triangle", 0.12);
+    setTimeout(() => playTone(880, 0.22, "triangle", 0.12), 140);
+    hintText.textContent = `Level ${selectedLevel} complete! Earned ${stars}/3 stars.`;
   }
 
   function updateHUD() {
@@ -524,18 +549,20 @@
   };
 
   function startWave() {
-    if (state.gameOver) return;
+    if (state.gameOver || state.victory) return;
     const lvl = LEVELS[selectedLevel];
+    if (state.wave >= lvl.maxWaves) return;
     state.wave += 1;
     playTone(220, 0.16, "sawtooth", 0.08);
-    const count = 4 + state.wave * 2;
+    // Level 1 uses 3 tuned progressive tutorial waves
+    const count = selectedLevel === 1 ? 2 + state.wave * 2 : 4 + state.wave * 2;
     for (let i = 0; i < count; i++) {
       // Enemy AI chooses a valid attack route toward the central castle
       const routeIdx = Math.floor(Math.random() * ROUTES.length);
-      // Mix enemy types as waves escalate
       let kind = "footman";
-      if (state.wave >= 2 && i % 4 === 1) kind = "scout";
-      if (state.wave >= 2 && i % 5 === 4) kind = "brute";
+      if (state.wave === 2 && i % 3 === 1) kind = "scout";
+      if (state.wave >= 3 && i % 4 === 1) kind = "scout";
+      if (state.wave >= 3 && i % 4 === 3) kind = "brute";
       const et = ENEMY_TYPES[kind];
       const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale * et.hpMul);
       state.spawnQueue.push({
@@ -549,7 +576,7 @@
       });
     }
     state.spawnTimer = 0.2;
-    hintText.textContent = `Wave ${state.wave} marching from the designated entry points!`;
+    hintText.textContent = `Wave ${state.wave}/${lvl.maxWaves} marching toward the castle!`;
     if (selectedLevel === 1 && tutorialStep === 3) {
       tutorialStep = 4;
       updateTutorialUI();
@@ -588,6 +615,23 @@
   defeatMenuBtn.addEventListener("click", () => {
     playTone(380, 0.08, "triangle", 0.1);
     defeatOverlay.classList.add("hidden");
+    inMenu = true;
+    gameScreen.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+  nextLevelBtn.addEventListener("click", () => {
+    if (selectedLevel < 3) selectedLevel += 1;
+    playTone(580, 0.1, "triangle", 0.1);
+    selectedLevelLabel.textContent = `Selected: Level ${selectedLevel} — ${LEVELS[selectedLevel].name}`;
+    resetGame();
+  });
+  victoryReplayBtn.addEventListener("click", () => {
+    playTone(520, 0.08, "triangle", 0.1);
+    resetGame();
+  });
+  victoryMenuBtn.addEventListener("click", () => {
+    playTone(380, 0.08, "triangle", 0.1);
+    victoryOverlay.classList.add("hidden");
     inMenu = true;
     gameScreen.classList.add("hidden");
     mainMenu.classList.remove("hidden");
@@ -911,6 +955,19 @@
       pt.vy += 45 * dt;
       pt.life -= dt;
       if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Check Level Completion (all waves cleared & castle survived)
+    const lvl = LEVELS[selectedLevel];
+    if (
+      !state.gameOver &&
+      !state.victory &&
+      state.hp > 0 &&
+      state.wave >= lvl.maxWaves &&
+      state.spawnQueue.length === 0 &&
+      state.enemies.length === 0
+    ) {
+      showVictoryScreen();
     }
   }
 
