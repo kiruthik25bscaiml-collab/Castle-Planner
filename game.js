@@ -46,6 +46,10 @@
   const pauseBtn = document.getElementById("pauseBtn");
   const speedBtn = document.getElementById("speedBtn");
   const resetBtn = document.getElementById("resetBtn");
+  const defeatOverlay = document.getElementById("defeatOverlay");
+  const defeatStats = document.getElementById("defeatStats");
+  const retryBtn = document.getElementById("retryBtn");
+  const defeatMenuBtn = document.getElementById("defeatMenuBtn");
 
   // Level presets
   const LEVELS = {
@@ -364,11 +368,15 @@
   // Game state
   let state = {
     hp: 20,
+    maxHp: 20,
     gold: 120,
     wave: 0,
     paused: false,
     speed: 1,
     gameOver: false,
+    destructionTimer: 0,
+    hitFlash: 0,
+    shakeTimer: 0,
     time: 0,
     hoverTile: null,
     towers: [],
@@ -383,11 +391,15 @@
     const lvl = LEVELS[selectedLevel];
     state = {
       hp: lvl.hp,
+      maxHp: lvl.hp,
       gold: lvl.gold,
       wave: 0,
       paused: false,
       speed: 1,
       gameOver: false,
+      destructionTimer: 0,
+      hitFlash: 0,
+      shakeTimer: 0,
       time: 0,
       hoverTile: null,
       towers: [],
@@ -397,6 +409,7 @@
       spawnQueue: [],
       spawnTimer: 0,
     };
+    defeatOverlay.classList.add("hidden");
     speedBtn.textContent = "1x Speed";
     pauseBtn.textContent = "Pause";
     updateHUD();
@@ -458,6 +471,18 @@
   resetBtn.addEventListener("click", () => {
     resetGame();
     hintText.textContent = "Click a green meadow plot to place an Archer Tower (40g)";
+  });
+  retryBtn.addEventListener("click", () => {
+    playTone(520, 0.08, "triangle", 0.1);
+    resetGame();
+    hintText.textContent = "Level restarted. Protect the castle!";
+  });
+  defeatMenuBtn.addEventListener("click", () => {
+    playTone(380, 0.08, "triangle", 0.1);
+    defeatOverlay.classList.add("hidden");
+    inMenu = true;
+    gameScreen.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
   });
 
   function screenToTile(evt) {
@@ -526,6 +551,36 @@
   // Main simulation update
   function update(dt) {
     state.time += dt;
+    if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - dt);
+    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+    // Handle castle destruction animation before showing defeat modal
+    if (state.gameOver) {
+      if (state.destructionTimer > 0) {
+        state.destructionTimer -= dt;
+        state.shakeTimer = 0.08;
+        if (Math.random() < 0.45) {
+          const rx = 14 * TILE + Math.random() * 4 * TILE;
+          const ry = 7 * TILE + Math.random() * 4 * TILE;
+          const colors = ["#ff9d2e", "#e05343", "#595e66", "#3d3b38"];
+          spawnParticles(rx, ry, colors[Math.floor(Math.random() * colors.length)], 3);
+        }
+        if (state.destructionTimer <= 0) {
+          defeatStats.textContent = `The castle fell on Wave ${state.wave}.`;
+          defeatOverlay.classList.remove("hidden");
+        }
+      }
+      // Keep particles animating during destruction
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 45 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+      return;
+    }
 
     // Spawn enemies from queue
     if (state.spawnQueue.length > 0) {
@@ -566,10 +621,17 @@
         if (e.wpIdx >= route.length) {
           state.enemies.splice(i, 1);
           state.hp = Math.max(0, state.hp - 1);
+          state.hitFlash = 0.22;
+          state.shakeTimer = 0.16;
+          playTone(130, 0.14, "sawtooth", 0.14);
           spawnParticles(e.x, e.y, "#c9473a", 10);
           if (state.hp === 0) {
             state.gameOver = true;
-            hintText.textContent = "The castle gate has fallen! Press Reset to play again.";
+            state.destructionTimer = 1.6;
+            playTone(85, 0.5, "sawtooth", 0.18);
+            spawnParticles(16 * TILE, 9 * TILE, "#ff9d2e", 24);
+            spawnParticles(16 * TILE, 9 * TILE, "#6c727a", 20);
+            hintText.textContent = "The castle has fallen!";
           }
           updateHUD();
         }
@@ -813,10 +875,69 @@
     drawCastleTower(x - 6, y + h - 16);
     drawCastleTower(x + w - 16, y + h - 16);
 
-    // Flickering torches near gates
-    drawTorch(x - 2, 9 * TILE - 4);
-    drawTorch(x + w + 1, 8 * TILE + 1);
-    drawTorch(x + w + 1, 9 * TILE + 14);
+    // Flickering torches near gates (if still standing)
+    const hpRatio = state.hp / state.maxHp;
+    if (hpRatio > 0) {
+      drawTorch(x - 2, 9 * TILE - 4);
+      drawTorch(x + w + 1, 8 * TILE + 1);
+      drawTorch(x + w + 1, 9 * TILE + 14);
+    }
+
+    // Progressive visual damage cracks & smoke
+    if (hpRatio <= 0.6 && hpRatio > 0) {
+      ctx.fillStyle = "#2b2622";
+      ctx.fillRect(x + 10, y + 12, 2, 8);
+      ctx.fillRect(x + 12, y + 16, 4, 2);
+      ctx.fillRect(x + 44, y + 40, 2, 10);
+      ctx.fillRect(x + 42, y + 46, 5, 2);
+    }
+    if (hpRatio <= 0.3 && hpRatio > 0) {
+      ctx.fillStyle = "#241d19";
+      ctx.fillRect(x + 22, y + 26, 8, 6);
+      ctx.fillRect(x + 32, y + 10, 6, 4);
+      // Rising smoke puff
+      const smokeY = ((state.time * 18) % 14);
+      ctx.fillStyle = "rgba(60, 58, 56, 0.65)";
+      ctx.fillRect(x + 26, y + 12 - smokeY, 5, 4);
+    }
+
+    // Hit flash overlay when breached
+    if (state.hitFlash > 0) {
+      ctx.fillStyle = "rgba(255, 80, 60, 0.45)";
+      ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+    }
+
+    // Destroyed castle rubble state
+    if (hpRatio <= 0) {
+      ctx.fillStyle = "rgba(35, 30, 28, 0.72)";
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = "#595552";
+      ctx.fillRect(x + 8, y + 18, 12, 10);
+      ctx.fillRect(x + 34, y + 12, 16, 12);
+      ctx.fillRect(x + 18, y + 38, 22, 14);
+      ctx.fillStyle = "#ff8533";
+      const f = Math.sin(state.time * 14) > 0 ? 1 : 0;
+      ctx.fillRect(x + 26, y + 28 - f, 6, 6 + f);
+      ctx.fillRect(x + 12, y + 44 + f, 4, 4);
+    }
+
+    // On-canvas Castle Health Bar above the fortress
+    const barW = 54;
+    const barH = 6;
+    const barX = x + Math.floor((w - barW) / 2);
+    const barY = y - 16;
+    ctx.fillStyle = "#1a1512";
+    ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+    ctx.fillStyle = "#3b2320";
+    ctx.fillRect(barX, barY, barW, barH);
+    const fillW = Math.max(0, Math.round(barW * hpRatio));
+    ctx.fillStyle = hpRatio > 0.55 ? "#5ed44e" : hpRatio > 0.25 ? "#f2c14e" : "#e05343";
+    ctx.fillRect(barX, barY, fillW, barH);
+    ctx.fillStyle = "#f5efe1";
+    ctx.font = "bold 7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${state.hp}/${state.maxHp}`, x + w / 2, barY - 3);
+    ctx.textAlign = "left";
   }
 
   function drawCastleTower(x, y) {
@@ -978,6 +1099,13 @@
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    ctx.save();
+    if (state.shakeTimer > 0) {
+      const sx = Math.round((Math.random() - 0.5) * 4);
+      const sy = Math.round((Math.random() - 0.5) * 4);
+      ctx.translate(sx, sy);
+    }
+
     drawGrassAndRoads();
     drawCastle();
     DECORATIONS.forEach(drawDecoration);
@@ -1014,6 +1142,8 @@
       ctx.fillStyle = pt.color;
       ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
     }
+
+    ctx.restore();
   }
 
   // ===== MAIN GAME LOOP =====
@@ -1028,7 +1158,7 @@
     if (inMenu) {
       renderMenuBackground(rawDt);
     } else {
-      if (!state.paused && !state.gameOver) {
+      if (!state.paused) {
         update(rawDt * state.speed);
       }
       render();

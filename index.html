@@ -129,8 +129,18 @@
       </div>
     </header>
 
-    <main class="canvas-wrap">
+    <main class="canvas-wrap" style="position: relative;">
       <canvas id="gameCanvas" width="512" height="288"></canvas>
+      <div id="defeatOverlay" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="defeatTitle">
+        <div class="modal-card modal-center">
+          <h2 id="defeatTitle" style="color: #e05343;">CASTLE DESTROYED</h2>
+          <p class="exit-text" id="defeatStats">The castle fell on Wave 1.</p>
+          <div class="modal-actions">
+            <button id="retryBtn" class="btn btn-primary">Retry Level</button>
+            <button id="defeatMenuBtn" class="btn">Main Menu</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <footer class="control-bar">
