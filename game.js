@@ -799,6 +799,34 @@
   canvas.addEventListener("mouseleave", () => {
     state.hoverTile = null;
   });
+
+  // Smooth touch support for mobile & tablet placement / switch toggling
+  canvas.addEventListener(
+    "touchstart",
+    (evt) => {
+      if (!evt.touches || evt.touches.length === 0) return;
+      evt.preventDefault();
+      const touch = evt.touches[0];
+      state.hoverTile = screenToTile(touch);
+      canvas.dispatchEvent(
+        new MouseEvent("click", {
+          clientX: touch.clientX,
+          clientY: touch.clientY,
+          bubbles: false,
+        })
+      );
+    },
+    { passive: false }
+  );
+  canvas.addEventListener(
+    "touchmove",
+    (evt) => {
+      if (!evt.touches || evt.touches.length === 0) return;
+      evt.preventDefault();
+      state.hoverTile = screenToTile(evt.touches[0]);
+    },
+    { passive: false }
+  );
   canvas.addEventListener("click", (evt) => {
     if (state.gameOver || state.victory) return;
     const tile = screenToTile(evt);

@@ -438,6 +438,15 @@ body {
   image-rendering: crisp-edges;
   cursor: crosshair;
   display: block;
+  touch-action: none;
+}
+
+.btn,
+.menu-btn,
+.build-btn,
+.level-card {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .build-bar {
@@ -543,9 +552,46 @@ body {
 }
 
 @media (max-width: 720px) {
+  html,
+  body {
+    overflow-y: auto;
+  }
+  .game-shell {
+    justify-content: flex-start;
+    padding: 8px;
+    gap: 6px;
+  }
+  .hud-bar,
+  .control-bar,
+  .build-bar,
+  .tutorial-banner,
+  .canvas-wrap {
+    width: 100%;
+  }
   .hud-bar,
   .control-bar {
     flex-direction: column;
     align-items: flex-start;
+    padding: 6px 10px;
+  }
+  .stats-group {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .build-btn {
+    flex: 1 1 46%;
+    min-width: 0;
+    padding: 8px 6px;
+  }
+  .btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .menu-content {
+    padding: 20px 18px;
+  }
+  .menu-btn {
+    padding: 13px 14px;
+    font-size: 15px;
   }
 }
