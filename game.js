@@ -105,7 +105,7 @@
     tutorialBanner.classList.add("hidden");
   });
 
-  // Defensive structure definitions
+  // Defensive structure definitions (base Level 1 costs)
   const STRUCTURES = {
     tower: { name: "Arrow Tower", cost: 40, placeOn: "grass" },
     wall: { name: "Defensive Wall", cost: 15, placeOn: "grass" },
@@ -114,14 +114,23 @@
   };
   let selectedStructure = "tower";
 
+  // Level-based structure cost multiplier (Level 2+ is strictly more expensive)
+  function getStructureCost(type) {
+    const base = STRUCTURES[type]?.cost || 0;
+    if (selectedLevel === 2) return Math.round(base * 1.4);
+    if (selectedLevel === 3) return Math.round(base * 1.5);
+    return base;
+  }
+
   buildBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       buildBtns.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       selectedStructure = btn.dataset.structure;
       const def = STRUCTURES[selectedStructure];
+      const cost = getStructureCost(selectedStructure);
       playTone(480, 0.05, "triangle", 0.08);
-      hintText.textContent = `Selected ${def.name} (${def.cost}g) — place on valid ${def.placeOn} tiles.`;
+      hintText.textContent = `Selected ${def.name} (${cost}g) — place on valid ${def.placeOn} tiles.`;
       if (selectedLevel === 1 && tutorialStep === 0 && selectedStructure === "tower") {
         tutorialStep = 1;
         updateTutorialUI();
@@ -573,13 +582,19 @@
   function updateHUD() {
     levelEl.textContent = selectedLevel;
     hpEl.textContent = state.hp;
-    goldEl.textContent = state.gold;
+    goldEl.textContent = selectedLevel === 2 ? `${state.gold}/120` : state.gold;
     waveEl.textContent = state.wave;
-    // Highlight unaffordable structures in the build bar
+    // Update live level-scaled costs & highlight unaffordable structures
     buildBtns.forEach((btn) => {
-      const def = STRUCTURES[btn.dataset.structure];
+      const type = btn.dataset.structure;
+      const def = STRUCTURES[type];
       if (!def) return;
-      btn.classList.toggle("unaffordable", state.gold < def.cost);
+      const cost = getStructureCost(type);
+      const costEl = btn.querySelector(".b-cost");
+      if (costEl) {
+        costEl.textContent = `${cost}g • ${def.placeOn === "road" ? "Road" : "Grass"}`;
+      }
+      btn.classList.toggle("unaffordable", state.gold < cost);
     });
     if (state.gameOver) {
       statusBadge.textContent = "DEFEAT";
@@ -758,14 +773,15 @@
       playTone(180, 0.08, "sawtooth", 0.07);
       return;
     }
-    if (state.gold < def.cost) {
-      hintText.textContent = `Not enough gold! Need ${def.cost}g for ${def.name} (you have ${state.gold}g).`;
+    const cost = getStructureCost(selectedStructure);
+    if (state.gold < cost) {
+      hintText.textContent = `Not enough gold! Need ${cost}g for ${def.name} (you have ${state.gold}g).`;
       goldEl.classList.add("gold-flash");
       setTimeout(() => goldEl.classList.remove("gold-flash"), 450);
       playTone(200, 0.08, "square", 0.07);
       return;
     }
-    state.gold -= def.cost;
+    state.gold -= cost;
     state.towers.push({
       type: selectedStructure,
       c: tile.c,
@@ -1608,7 +1624,8 @@
     if (state.hoverTile && !state.gameOver) {
       const { c, r } = state.hoverTile;
       const def = STRUCTURES[selectedStructure];
-      const valid = canBuildAt(c, r, selectedStructure) && state.gold >= def.cost;
+      const cost = getStructureCost(selectedStructure);
+      const valid = canBuildAt(c, r, selectedStructure) && state.gold >= cost;
       ctx.fillStyle = valid ? "rgba(122, 230, 102, 0.35)" : "rgba(220, 70, 60, 0.35)";
       ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
       ctx.strokeStyle = valid ? "#b9ffad" : "#ff9b94";
