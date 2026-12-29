@@ -52,7 +52,52 @@
   const defeatStats = document.getElementById("defeatStats");
   const retryBtn = document.getElementById("retryBtn");
   const defeatMenuBtn = document.getElementById("defeatMenuBtn");
+  const tutorialBanner = document.getElementById("tutorialBanner");
+  const tutorialText = document.getElementById("tutorialText");
+  const tutorialSkipBtn = document.getElementById("tutorialSkipBtn");
   const buildBtns = document.querySelectorAll(".build-btn");
+
+  let tutorialStep = 0; // 0=routes, 1=tower, 2=road defense, 3=send wave, 4=done
+  let tutorialDismissed = false;
+
+  function clearTutorialHighlights() {
+    document.querySelectorAll(".tutorial-highlight").forEach((el) => {
+      el.classList.remove("tutorial-highlight");
+    });
+  }
+
+  function updateTutorialUI() {
+    clearTutorialHighlights();
+    if (selectedLevel !== 1 || tutorialDismissed || state.gameOver) {
+      tutorialBanner.classList.add("hidden");
+      return;
+    }
+    tutorialBanner.classList.remove("hidden");
+
+    if (tutorialStep === 0) {
+      tutorialText.textContent = "Step 1/4: Study the glowing dotted enemy routes leading to your castle. Click 'Arrow Tower' to begin!";
+      document.querySelector('[data-structure="tower"]')?.classList.add("tutorial-highlight");
+    } else if (tutorialStep === 1) {
+      tutorialText.textContent = "Step 2/4: Click any open green meadow plot near a bridge or road to place an Arrow Tower (40g).";
+      document.querySelector('[data-structure="tower"]')?.classList.add("tutorial-highlight");
+    } else if (tutorialStep === 2) {
+      tutorialText.textContent = "Step 3/4: Check your Gold in the top HUD, then select Spike Trap (20g) or Stone Barrier (25g) and place it on a dirt road.";
+      document.querySelector('[data-structure="trap"]')?.classList.add("tutorial-highlight");
+    } else if (tutorialStep === 3) {
+      tutorialText.textContent = "Step 4/4: Great defense! Click 'Send Wave' to unleash basic enemies and protect the central castle.";
+      waveBtn.classList.add("tutorial-highlight");
+    } else if (tutorialStep === 4) {
+      tutorialText.textContent = "Defend the castle! Beat Wave 2 with your towers, traps & gold management. Press 'Send Wave' anytime.";
+    } else {
+      tutorialText.textContent = "Tutorial Complete! You mastered Castle Planner. Try harder waves or switch to Level 2 from the Menu!";
+    }
+  }
+
+  tutorialSkipBtn.addEventListener("click", () => {
+    tutorialDismissed = true;
+    clearTutorialHighlights();
+    tutorialBanner.classList.add("hidden");
+  });
 
   // Defensive structure definitions
   const STRUCTURES = {
@@ -71,6 +116,10 @@
       const def = STRUCTURES[selectedStructure];
       playTone(480, 0.05, "triangle", 0.08);
       hintText.textContent = `Selected ${def.name} (${def.cost}g) — place on valid ${def.placeOn} tiles.`;
+      if (selectedLevel === 1 && tutorialStep === 0 && selectedStructure === "tower") {
+        tutorialStep = 1;
+        updateTutorialUI();
+      }
     });
   });
 
@@ -433,9 +482,12 @@
       spawnTimer: 0,
     };
     defeatOverlay.classList.add("hidden");
+    tutorialStep = 0;
+    tutorialDismissed = false;
     speedBtn.textContent = "1x Speed";
     pauseBtn.textContent = "Pause";
     updateHUD();
+    updateTutorialUI();
   }
 
   function updateHUD() {
@@ -498,6 +550,13 @@
     }
     state.spawnTimer = 0.2;
     hintText.textContent = `Wave ${state.wave} marching from the designated entry points!`;
+    if (selectedLevel === 1 && tutorialStep === 3) {
+      tutorialStep = 4;
+      updateTutorialUI();
+    } else if (selectedLevel === 1 && state.wave >= 2) {
+      tutorialStep = 5;
+      updateTutorialUI();
+    }
     updateHUD();
   }
 
@@ -611,6 +670,15 @@
     playTone(540, 0.08, "triangle", 0.1);
     spawnParticles(tile.c * TILE + 8, tile.r * TILE + 8, "#d9c39b", 8);
     hintText.textContent = `${def.name} placed!`;
+    if (selectedLevel === 1) {
+      if (tutorialStep <= 1 && selectedStructure === "tower") {
+        tutorialStep = 2;
+        updateTutorialUI();
+      } else if (tutorialStep === 2 && (selectedStructure === "trap" || selectedStructure === "barrier")) {
+        tutorialStep = 3;
+        updateTutorialUI();
+      }
+    }
     updateHUD();
   });
 
