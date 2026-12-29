@@ -251,25 +251,34 @@
     return ((n ^ (n >> 16)) >>> 0) / 4294967295;
   }
 
-  // Two distinct enemy entry routes converging at the castle gatehouse
+  // Three distinct enemy entry routes converging at the central castle
   const ROUTES = [
+    // West Route (enters left edge, crosses west bridge)
     [
-      { c: 31, r: 4 },
-      { c: 25, r: 4 },
-      { c: 22, r: 6 },
-      { c: 16, r: 6 },
-      { c: 13, r: 8 },
-      { c: 9, r: 8 },
-      { c: 5, r: 9 },
+      { c: 0, r: 9 },
+      { c: 4, r: 9 },
+      { c: 6, r: 6 },
+      { c: 11, r: 6 },
+      { c: 11, r: 9 },
+      { c: 14, r: 9 },
     ],
+    // North-East Route (enters top-right, crosses east bridge)
     [
-      { c: 31, r: 13 },
-      { c: 25, r: 13 },
-      { c: 21, r: 11 },
-      { c: 16, r: 11 },
-      { c: 12, r: 10 },
-      { c: 9, r: 10 },
-      { c: 5, r: 9 },
+      { c: 31, r: 3 },
+      { c: 27, r: 3 },
+      { c: 25, r: 6 },
+      { c: 20, r: 6 },
+      { c: 20, r: 8 },
+      { c: 17, r: 8 },
+    ],
+    // South-East Route (enters bottom-right, crosses east bridge)
+    [
+      { c: 31, r: 14 },
+      { c: 26, r: 14 },
+      { c: 24, r: 12 },
+      { c: 20, r: 12 },
+      { c: 20, r: 9 },
+      { c: 17, r: 9 },
     ],
   ];
 
@@ -291,41 +300,63 @@
     }
   });
 
-  // Static trees & medieval decorations (placed carefully off roads and castle)
+  // Winding rivers on the West and East flanks of the central castle
+  const riverTiles = new Set();
+  for (let r = 0; r < ROWS; r++) {
+    const westCol = r < 5 ? 8 : r < 11 ? 9 : 8;
+    const eastCol = r < 6 ? 22 : r < 12 ? 23 : 22;
+    riverTiles.add(`${westCol},${r}`);
+    riverTiles.add(`${eastCol},${r}`);
+  }
+
+  // Clearly marked strategic buildable tower plots (choke points & bridges)
+  const BUILD_PLOTS = new Set([
+    // West flank
+    "4,7", "6,8", "7,4", "10,4", "12,7", "12,11", "7,10", "5,11",
+    // Central castle approaches
+    "14,5", "17,5", "14,12", "17,12",
+    // East flank
+    "19,4", "21,8", "21,10", "24,4", "24,9", "25,14", "27,5", "27,12",
+  ]);
+
+  // Static trees & medieval decorations (placed carefully off roads, rivers, castle, and plots)
   const TREES = [
-    { c: 7, r: 2, type: "oak" }, { c: 9, r: 1, type: "pine" }, { c: 11, r: 3, type: "oak" },
-    { c: 14, r: 2, type: "pine" }, { c: 18, r: 1, type: "oak" }, { c: 20, r: 2, type: "pine" },
-    { c: 24, r: 1, type: "oak" }, { c: 27, r: 2, type: "pine" }, { c: 29, r: 1, type: "oak" },
-    { c: 30, r: 7, type: "pine" }, { c: 28, r: 9, type: "oak" }, { c: 30, r: 10, type: "pine" },
-    { c: 7, r: 15, type: "pine" }, { c: 10, r: 16, type: "oak" }, { c: 13, r: 15, type: "pine" },
-    { c: 17, r: 16, type: "oak" }, { c: 21, r: 15, type: "pine" }, { c: 24, r: 16, type: "oak" },
-    { c: 27, r: 15, type: "pine" }, { c: 29, r: 16, type: "oak" },
-    { c: 19, r: 8, type: "oak" }, { c: 25, r: 8, type: "pine" },
+    { c: 1, r: 2, type: "pine" }, { c: 3, r: 1, type: "oak" }, { c: 5, r: 2, type: "pine" },
+    { c: 11, r: 1, type: "oak" }, { c: 13, r: 2, type: "pine" }, { c: 18, r: 1, type: "oak" },
+    { c: 20, r: 1, type: "pine" }, { c: 25, r: 1, type: "oak" }, { c: 29, r: 1, type: "pine" },
+    { c: 1, r: 15, type: "oak" }, { c: 3, r: 16, type: "pine" }, { c: 6, r: 15, type: "oak" },
+    { c: 11, r: 16, type: "pine" }, { c: 15, r: 16, type: "oak" }, { c: 19, r: 16, type: "pine" },
+    { c: 21, r: 15, type: "oak" }, { c: 27, r: 16, type: "pine" }, { c: 30, r: 16, type: "oak" },
+    { c: 2, r: 5, type: "oak" }, { c: 2, r: 12, type: "pine" },
+    { c: 29, r: 8, type: "oak" }, { c: 30, r: 10, type: "pine" },
   ];
 
   const DECORATIONS = [
-    { c: 7, r: 7, kind: "bale" },
-    { c: 7, r: 11, kind: "barrel" },
-    { c: 15, r: 8, kind: "signpost" },
-    { c: 23, r: 10, kind: "rock" },
-    { c: 26, r: 6, kind: "rock" },
-    { c: 26, r: 12, kind: "rock" },
-    { c: 11, r: 13, kind: "fence" },
-    { c: 12, r: 13, kind: "fence" },
-    { c: 14, r: 4, kind: "fence" },
-    { c: 15, r: 4, kind: "fence" },
-    { c: 29, r: 3, kind: "enemyBanner" },
-    { c: 29, r: 14, kind: "enemyBanner" },
-    { c: 28, r: 5, kind: "stake" },
-    { c: 28, r: 12, kind: "stake" },
+    { c: 3, r: 6, kind: "rock" },
+    { c: 12, r: 3, kind: "rock" },
+    { c: 16, r: 3, kind: "bale" },
+    { c: 16, r: 14, kind: "barrel" },
+    { c: 26, r: 8, kind: "rock" },
+    { c: 28, r: 10, kind: "rock" },
+    { c: 13, r: 14, kind: "signpost" },
+    { c: 18, r: 3, kind: "signpost" },
+    { c: 4, r: 14, kind: "fence" },
+    { c: 5, r: 14, kind: "fence" },
+    // Enemy entry warning banners & stakes
+    { c: 1, r: 8, kind: "enemyBanner" },
+    { c: 30, r: 2, kind: "enemyBanner" },
+    { c: 30, r: 15, kind: "enemyBanner" },
+    { c: 1, r: 10, kind: "stake" },
+    { c: 30, r: 4, kind: "stake" },
+    { c: 30, r: 13, kind: "stake" },
   ];
 
-  // Build lookup sets so players only build on valid meadow tiles
+  // Central castle footprint (cols 14-17, rows 7-10)
   const blockedTiles = new Set();
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c <= 5; c++) blockedTiles.add(`${c},${r}`);
-    for (let c = 28; c < COLS; c++) blockedTiles.add(`${c},${r}`);
+  for (let r = 7; r <= 10; r++) {
+    for (let c = 14; c <= 17; c++) blockedTiles.add(`${c},${r}`);
   }
+  riverTiles.forEach((k) => blockedTiles.add(k));
   roadTiles.forEach((k) => blockedTiles.add(k));
   TREES.forEach((t) => blockedTiles.add(`${t.c},${t.r}`));
   DECORATIONS.forEach((d) => blockedTiles.add(`${d.c},${d.r}`));
@@ -398,7 +429,7 @@
     playTone(220, 0.16, "sawtooth", 0.08);
     const count = 4 + state.wave * 2;
     for (let i = 0; i < count; i++) {
-      const routeIdx = i % 2;
+      const routeIdx = i % ROUTES.length;
       const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale);
       state.spawnQueue.push({
         routeIdx,
@@ -629,129 +660,163 @@
         const key = `${c},${r}`;
         const h = hash(c, r);
 
-        if (roadTiles.has(key)) {
+        if (riverTiles.has(key) && roadTiles.has(key)) {
+          // Wooden plank bridge crossing the river
+          ctx.fillStyle = "#3b76a8";
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#8a5c33";
+          ctx.fillRect(x, y + 1, TILE, TILE - 2);
+          ctx.fillStyle = "#6e4624";
+          for (let px = 2; px < TILE; px += 4) {
+            ctx.fillRect(x + px, y + 1, 1, TILE - 2);
+          }
+          // Bridge railings
+          ctx.fillStyle = "#523218";
+          ctx.fillRect(x, y, TILE, 2);
+          ctx.fillRect(x, y + TILE - 2, TILE, 2);
+        } else if (riverTiles.has(key)) {
+          // Animated shimmering pixel river
+          const shimmer = Math.sin(state.time * 3 + r * 0.8 + c) > 0.35;
+          ctx.fillStyle = (r + c) % 2 === 0 ? "#3b76a8" : "#346b99";
+          ctx.fillRect(x, y, TILE, TILE);
+          // River banks
+          ctx.fillStyle = "#7a9454";
+          if (!riverTiles.has(`${c - 1},${r}`)) ctx.fillRect(x, y, 2, TILE);
+          if (!riverTiles.has(`${c + 1},${r}`)) ctx.fillRect(x + TILE - 2, y, 2, TILE);
+          // Water ripples
+          if (shimmer) {
+            ctx.fillStyle = "#6db4e0";
+            ctx.fillRect(x + 4, y + ((r * 3) % 10) + 2, 6, 1);
+          }
+        } else if (roadTiles.has(key)) {
           // Dirt road with subtle pebble texture
-          ctx.fillStyle = (c + r) % 2 === 0 ? "#b89668" : "#ad8b5e";
+          ctx.fillStyle = (c + r) % 2 === 0 ? "#c2a06f" : "#b59363";
           ctx.fillRect(x, y, TILE, TILE);
           if (h > 0.65) {
-            ctx.fillStyle = "#8c6d47";
+            ctx.fillStyle = "#8f6f47";
             ctx.fillRect(x + 3, y + 5, 2, 2);
             ctx.fillRect(x + 11, y + 10, 2, 1);
           } else if (h < 0.25) {
-            ctx.fillStyle = "#cbb084";
+            ctx.fillStyle = "#d9c096";
             ctx.fillRect(x + 6, y + 3, 2, 1);
           }
-          // Road edges
+          // Subtle road border
           ctx.fillStyle = "#8c6d47";
-          if (!roadTiles.has(`${c},${r - 1}`)) ctx.fillRect(x, y, TILE, 1);
-          if (!roadTiles.has(`${c},${r + 1}`)) ctx.fillRect(x, y + TILE - 1, TILE, 1);
+          if (!roadTiles.has(`${c},${r - 1}`) && !riverTiles.has(`${c},${r - 1}`)) ctx.fillRect(x, y, TILE, 1);
+          if (!roadTiles.has(`${c},${r + 1}`) && !riverTiles.has(`${c},${r + 1}`)) ctx.fillRect(x, y + TILE - 1, TILE, 1);
         } else {
           // Clean checkerboard pixel grass
           ctx.fillStyle = (c + r) % 2 === 0 ? "#5f9642" : "#588c3d";
           ctx.fillRect(x, y, TILE, TILE);
-          // Subtle grass blades & wildflowers
           if (h > 0.78) {
             ctx.fillStyle = "#73ad50";
             ctx.fillRect(x + 4, y + 6, 1, 2);
             ctx.fillRect(x + 10, y + 11, 1, 2);
-          } else if (h < 0.08 && c > 5 && c < 28) {
+          } else if (h < 0.08 && !BUILD_PLOTS.has(key)) {
             ctx.fillStyle = h < 0.04 ? "#f5e36e" : "#f2f0e6";
             ctx.fillRect(x + 7, y + 7, 2, 2);
           }
         }
+
+        // Clearly highlight strategic buildable areas (tower plots)
+        if (BUILD_PLOTS.has(key) && !state.towers.some((t) => t.c === c && t.r === r)) {
+          ctx.fillStyle = "rgba(186, 232, 130, 0.26)";
+          ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+          ctx.fillStyle = "#d8f0ad";
+          ctx.fillRect(x + 1, y + 1, 3, 1);
+          ctx.fillRect(x + 1, y + 1, 1, 3);
+          ctx.fillRect(x + TILE - 4, y + 1, 3, 1);
+          ctx.fillRect(x + TILE - 2, y + 1, 1, 3);
+          ctx.fillRect(x + 1, y + TILE - 2, 3, 1);
+          ctx.fillRect(x + 1, y + TILE - 4, 1, 3);
+          ctx.fillRect(x + TILE - 4, y + TILE - 2, 3, 1);
+          ctx.fillRect(x + TILE - 2, y + TILE - 4, 1, 3);
+        }
       }
     }
 
-    // Enemy spawn entry markers on the right edge
-    [4, 13].forEach((r) => {
+    // Clear enemy entry route markers on West, North-East, and South-East edges
+    const pulse = Math.sin(state.time * 5) > 0 ? "#ff6b57" : "#c93b2e";
+    // West entry (0, 9) -> arrow pointing right
+    ctx.fillStyle = "#4d2f1d";
+    ctx.fillRect(0, 9 * TILE + 1, 8, TILE - 2);
+    ctx.fillStyle = pulse;
+    ctx.fillRect(9, 9 * TILE + 6, 4, 4);
+    ctx.fillRect(13, 9 * TILE + 7, 2, 2);
+
+    // North-East entry (31, 3) & South-East entry (31, 14) -> arrows pointing left
+    [3, 14].forEach((r) => {
       const y = r * TILE;
-      ctx.fillStyle = "#5c3f28";
+      ctx.fillStyle = "#4d2f1d";
       ctx.fillRect(31 * TILE + 8, y + 1, 8, TILE - 2);
-      ctx.fillStyle = "#c9473a";
-      ctx.fillRect(31 * TILE + 12, y + 4, 2, 8);
+      ctx.fillStyle = pulse;
+      ctx.fillRect(31 * TILE + 3, y + 6, 4, 4);
+      ctx.fillRect(31 * TILE + 1, y + 7, 2, 2);
     });
   }
 
   function drawCastle() {
-    // Stone courtyard floor (cols 0-4)
-    for (let r = 2; r < ROWS - 2; r++) {
-      for (let c = 0; c < 5; c++) {
-        const x = c * TILE;
-        const y = r * TILE;
-        ctx.fillStyle = (c + r) % 2 === 0 ? "#85898f" : "#7a7e84";
-        ctx.fillRect(x, y, TILE, TILE);
-        ctx.fillStyle = "#62666c";
-        ctx.fillRect(x, y + TILE - 1, TILE, 1);
-      }
+    // Central Fortress: cols 14-17, rows 7-10
+    const x = 14 * TILE;
+    const y = 7 * TILE;
+    const w = 4 * TILE;
+    const h = 4 * TILE;
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+    ctx.fillRect(x - 2, y + h - 2, w + 6, 6);
+
+    // Outer stone walls
+    ctx.fillStyle = "#6c727a";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#9da3ab";
+    ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+
+    // Inner courtyard flagstones
+    ctx.fillStyle = "#7d828a";
+    ctx.fillRect(x + 9, y + 9, w - 18, h - 18);
+
+    // Battlements along top and bottom walls
+    ctx.fillStyle = "#595e66";
+    for (let bx = x + 6; bx < x + w - 6; bx += 10) {
+      ctx.fillRect(bx, y - 2, 6, 4);
+      ctx.fillRect(bx, y + h - 2, 6, 4);
     }
 
-    // Outer curtain wall (col 5)
-    for (let r = 1; r < ROWS - 1; r++) {
-      const x = 5 * TILE;
-      const y = r * TILE;
-      if (r === 9) continue; // Gatehouse opening
-      ctx.fillStyle = "#9ca2aa";
-      ctx.fillRect(x, y, TILE, TILE);
-      ctx.fillStyle = "#b8bec6";
-      ctx.fillRect(x, y, 4, TILE);
-      ctx.fillStyle = "#656a72";
-      ctx.fillRect(x + TILE - 3, y, 3, TILE);
-      // Battlement crenels
-      ctx.fillStyle = "#595e66";
-      ctx.fillRect(x + 4, y + 2, 6, 4);
-      ctx.fillRect(x + 4, y + 10, 6, 4);
-    }
-
-    // Top & bottom wall borders
-    ctx.fillStyle = "#7c828a";
-    ctx.fillRect(0, TILE, 6 * TILE, 12);
-    ctx.fillRect(0, (ROWS - 2) * TILE + 4, 6 * TILE, 12);
-
-    // Gatehouse arch at row 9, col 5
-    const gx = 5 * TILE;
-    const gy = 9 * TILE;
-    ctx.fillStyle = "#545961";
-    ctx.fillRect(gx, gy - 4, TILE, TILE + 8);
+    // West & East arched gatehouses
     ctx.fillStyle = "#3b281c";
-    ctx.fillRect(gx + 2, gy + 1, TILE - 2, TILE - 2);
+    ctx.fillRect(x, 9 * TILE + 2, 7, 12);
+    ctx.fillRect(x + w - 7, 8 * TILE + 4, 7, 24);
     // Iron portcullis bars
-    ctx.fillStyle = "#2b2b2e";
-    for (let bx = 4; bx < TILE - 2; bx += 4) {
-      ctx.fillRect(gx + bx, gy + 1, 2, TILE - 2);
-    }
-    ctx.fillRect(gx + 2, gy + 5, TILE - 4, 2);
-    ctx.fillRect(gx + 2, gy + 10, TILE - 4, 2);
+    ctx.fillStyle = "#222326";
+    ctx.fillRect(x + 2, 9 * TILE + 2, 2, 12);
+    ctx.fillRect(x + w - 4, 8 * TILE + 4, 2, 24);
 
-    // Main Castle Keep (cols 0-2, rows 6-11)
-    const kx = 8;
-    const ky = 6 * TILE;
-    ctx.fillStyle = "#6d737b";
-    ctx.fillRect(kx, ky, 44, 96);
-    ctx.fillStyle = "#9aa1a9";
-    ctx.fillRect(kx + 2, ky + 2, 40, 88);
-    // Roof / crenellations
-    ctx.fillStyle = "#4f545c";
-    for (let cy = ky; cy < ky + 96; cy += 12) {
-      ctx.fillRect(kx + 42, cy, 4, 6);
-    }
-    // Keep windows
-    ctx.fillStyle = "#2b221e";
-    ctx.fillRect(kx + 12, ky + 18, 6, 10);
-    ctx.fillRect(kx + 12, ky + 66, 6, 10);
+    // Central Keep tower
+    ctx.fillStyle = "#5a5f66";
+    ctx.fillRect(x + 18, y + 16, 28, 32);
+    ctx.fillStyle = "#aeb4bc";
+    ctx.fillRect(x + 20, y + 18, 24, 28);
+    // Royal blue keep roof
+    ctx.fillStyle = "#335482";
+    ctx.fillRect(x + 22, y + 20, 20, 14);
+    ctx.fillStyle = "#4872ab";
+    ctx.fillRect(x + 24, y + 22, 12, 8);
+    // Keep lit windows
     ctx.fillStyle = "#f2c14e";
-    ctx.fillRect(kx + 14, ky + 22, 2, 4);
-    ctx.fillRect(kx + 14, ky + 70, 2, 4);
-    // Keep royal door
-    ctx.fillStyle = "#5b3b24";
-    ctx.fillRect(kx + 32, ky + 40, 10, 16);
+    ctx.fillRect(x + 24, y + 36, 4, 6);
+    ctx.fillRect(x + 36, y + 36, 4, 6);
 
-    // Corner Towers
-    drawCastleTower(5 * TILE - 4, 1 * TILE - 2);
-    drawCastleTower(5 * TILE - 4, (ROWS - 2) * TILE - 6);
+    // Four Corner Towers
+    drawCastleTower(x - 6, y - 6);
+    drawCastleTower(x + w - 16, y - 6);
+    drawCastleTower(x - 6, y + h - 16);
+    drawCastleTower(x + w - 16, y + h - 16);
 
-    // Flickering gatehouse torches
-    drawTorch(gx + 2, gy - 6);
-    drawTorch(gx + 2, gy + TILE + 4);
+    // Flickering torches near gates
+    drawTorch(x - 2, 9 * TILE - 4);
+    drawTorch(x + w + 1, 8 * TILE + 1);
+    drawTorch(x + w + 1, 9 * TILE + 14);
   }
 
   function drawCastleTower(x, y) {
