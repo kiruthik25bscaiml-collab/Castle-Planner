@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Castle Planner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="hud-title">
+        <span class="crest" aria-hidden="true"></span>
+        <h1>CASTLE PLANNER</h1>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat gold" title="Gold">
+          <span class="icon coin"></span>
+          <span id="stat-gold">180</span>
+        </div>
+        <div class="stat hp" title="Castle Health">
+          <span class="icon shield"></span>
+          <span id="stat-hp">100</span>
+        </div>
+        <div class="stat wave" title="Wave">
+          <span class="icon banner"></span>
+          <span>WAVE <strong id="stat-wave">0</strong>/<span id="stat-max-wave">5</span></span>
+        </div>
+        <div class="stat score" title="Score">
+          <span class="icon crown"></span>
+          <span id="stat-score">0</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-speed" class="btn small" type="button" title="Toggle Game Speed">1x</button>
+        <button id="btn-pause" class="btn small" type="button" title="Pause / Resume">PAUSE</button>
+      </div>
+    </header>
+
+    <!-- Main Battlefield Canvas -->
+    <main class="stage">
+      <canvas id="gameCanvas" width="640" height="360"></canvas>
+
+      <!-- Overlay for Victory / Defeat / Start -->
+      <div id="overlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2 id="overlay-title">VICTORY</h2>
+          <p id="overlay-subtitle">Your castle stands strong!</p>
+          <p id="overlay-score" class="overlay-score">Score: 0</p>
+          <button id="btn-restart" class="btn primary" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Build & Wave Bar -->
+    <footer class="build-bar">
+      <div class="build-palette" role="group" aria-label="Build Menu">
+        <button class="build-btn active" data-tool="archer" type="button">
+          <span class="tool-badge">1</span>
+          <span class="tool-name">Archer</span>
+          <span class="tool-cost">50g</span>
+        </button>
+        <button class="build-btn" data-tool="ballista" type="button">
+          <span class="tool-badge">2</span>
+          <span class="tool-name">Ballista</span>
+          <span class="tool-cost">90g</span>
+        </button>
+        <button class="build-btn" data-tool="wall" type="button">
+          <span class="tool-badge">3</span>
+          <span class="tool-name">Wall</span>
+          <span class="tool-cost">30g</span>
+        </button>
+        <button class="build-btn" data-tool="sell" type="button">
+          <span class="tool-badge">4</span>
+          <span class="tool-name">Remove</span>
+          <span class="tool-cost">+60%</span>
+        </button>
+      </div>
+
+      <div class="status-hint" id="status-hint">
+        Click highlighted grass tiles to build defenses.
+      </div>
+
+      <div class="wave-actions">
+        <button id="btn-repair" class="btn secondary" type="button">REPAIR (25g)</button>
+        <button id="btn-wave" class="btn primary" type="button">SEND WAVE</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
