@@ -386,6 +386,52 @@ body {
   display: block;
 }
 
+.build-bar {
+  width: min(1024px, 96vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.build-btn {
+  font-family: inherit;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  box-shadow: inset 0 1px 0 var(--panel-highlight), 0 3px 8px rgba(0, 0, 0, 0.35);
+  color: var(--text-main);
+  padding: 5px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 132px;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.build-btn:hover {
+  background: #3a332b;
+  border-color: var(--accent-gold);
+}
+
+.build-btn.active {
+  background: #463c2b;
+  border-color: var(--accent-gold);
+  box-shadow: inset 0 0 0 1px rgba(229, 184, 75, 0.45), 0 0 10px rgba(229, 184, 75, 0.2);
+}
+
+.b-name {
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--text-main);
+}
+
+.b-cost {
+  font-size: 10px;
+  color: var(--accent-gold);
+}
+
 .controls-left {
   display: flex;
   align-items: center;

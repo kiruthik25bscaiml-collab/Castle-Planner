@@ -50,6 +50,27 @@
   const defeatStats = document.getElementById("defeatStats");
   const retryBtn = document.getElementById("retryBtn");
   const defeatMenuBtn = document.getElementById("defeatMenuBtn");
+  const buildBtns = document.querySelectorAll(".build-btn");
+
+  // Defensive structure definitions
+  const STRUCTURES = {
+    tower: { name: "Arrow Tower", cost: 40, placeOn: "grass" },
+    wall: { name: "Defensive Wall", cost: 15, placeOn: "grass" },
+    barrier: { name: "Stone Barrier", cost: 25, placeOn: "road" },
+    trap: { name: "Spike Trap", cost: 20, placeOn: "road" },
+  };
+  let selectedStructure = "tower";
+
+  buildBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      buildBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedStructure = btn.dataset.structure;
+      const def = STRUCTURES[selectedStructure];
+      playTone(480, 0.05, "triangle", 0.08);
+      hintText.textContent = `Selected ${def.name} (${def.cost}g) — place on valid ${def.placeOn} tiles.`;
+    });
+  });
 
   // Level presets
   const LEVELS = {
@@ -495,9 +516,31 @@
     return { c, r };
   }
 
-  function canBuildAt(c, r) {
-    if (blockedTiles.has(`${c},${r}`)) return false;
-    return !state.towers.some((t) => t.c === c && t.r === r);
+  function isCastleTile(c, r) {
+    return c >= 14 && c <= 17 && r >= 7 && r <= 10;
+  }
+
+  function hasStructureAt(c, r) {
+    return state.towers.some((t) => t.c === c && t.r === r);
+  }
+
+  function canBuildAt(c, r, type = selectedStructure) {
+    const key = `${c},${r}`;
+    if (hasStructureAt(c, r)) return false;
+    if (isCastleTile(c, r)) return false;
+    if (riverTiles.has(key)) return false;
+    if (TREES.some((t) => t.c === c && t.r === r)) return false;
+    if (DECORATIONS.some((d) => d.c === c && d.r === r)) return false;
+
+    const def = STRUCTURES[type];
+    if (!def) return false;
+    if (def.placeOn === "road") {
+      // Road structures only go on dirt pathways (not map edge spawn tiles)
+      if (c === 0 || c === COLS - 1) return false;
+      return roadTiles.has(key);
+    }
+    // Grass structures cannot be placed on roads
+    return !roadTiles.has(key);
   }
 
   canvas.addEventListener("mousemove", (evt) => {
@@ -510,26 +553,32 @@
     if (state.gameOver) return;
     const tile = screenToTile(evt);
     if (!tile) return;
-    if (!canBuildAt(tile.c, tile.r)) {
-      hintText.textContent = "Cannot build there. Choose an open grass tile.";
+    const def = STRUCTURES[selectedStructure];
+    if (!canBuildAt(tile.c, tile.r, selectedStructure)) {
+      hintText.textContent = `Invalid tile! ${def.name} must be placed on an open ${def.placeOn} tile.`;
+      playTone(180, 0.08, "sawtooth", 0.07);
       return;
     }
-    if (state.gold < TOWER_COST) {
-      hintText.textContent = `Need ${TOWER_COST} gold to build an Archer Tower.`;
+    if (state.gold < def.cost) {
+      hintText.textContent = `Need ${def.cost} gold to place ${def.name}.`;
+      playTone(200, 0.08, "square", 0.07);
       return;
     }
-    state.gold -= TOWER_COST;
+    state.gold -= def.cost;
     state.towers.push({
+      type: selectedStructure,
       c: tile.c,
       r: tile.r,
       x: tile.c * TILE + TILE / 2,
       y: tile.r * TILE + TILE / 2,
-      range: 64,
+      range: selectedStructure === "tower" ? 64 : 0,
       cooldown: 0,
       fireRate: 0.75,
+      charges: selectedStructure === "trap" ? 3 : 0,
     });
+    playTone(540, 0.08, "triangle", 0.1);
     spawnParticles(tile.c * TILE + 8, tile.r * TILE + 8, "#d9c39b", 8);
-    hintText.textContent = "Archer Tower built! Ready to defend the gatehouse.";
+    hintText.textContent = `${def.name} placed!`;
     updateHUD();
   });
 
@@ -603,7 +652,7 @@
       }
     }
 
-    // Move enemies along routes
+    // Move enemies along routes (applying slow/damage from barriers, walls & traps)
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       const route = ROUTES[e.routeIdx];
@@ -614,7 +663,36 @@
       const dy = ty - e.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist <= e.speed * dt + 1) {
+      // Compute speed multiplier from nearby stone barriers or defensive walls
+      let speedMult = 1;
+      for (let j = state.towers.length - 1; j >= 0; j--) {
+        const s = state.towers[j];
+        const sd = Math.hypot(s.x - e.x, s.y - e.y);
+        if (s.type === "barrier" && sd < 12) {
+          speedMult = Math.min(speedMult, 0.45);
+        } else if (s.type === "wall" && sd < 22) {
+          speedMult = Math.min(speedMult, 0.72);
+        } else if (s.type === "trap" && sd < 9 && s.cooldown <= 0) {
+          s.cooldown = 0.6;
+          s.charges -= 1;
+          e.hp -= 18;
+          playTone(300, 0.08, "sawtooth", 0.09);
+          spawnParticles(s.x, s.y, "#d9dde0", 6);
+          if (s.charges <= 0) state.towers.splice(j, 1);
+          if (e.hp <= 0) {
+            state.gold += e.reward;
+            spawnParticles(e.x, e.y, "#6ec24f", 8);
+            state.enemies.splice(i, 1);
+            updateHUD();
+            e.dead = true;
+            break;
+          }
+        }
+      }
+      if (e.dead) continue;
+
+      const step = e.speed * speedMult * dt;
+      if (dist <= step + 1) {
         e.x = tx;
         e.y = ty;
         e.wpIdx += 1;
@@ -636,14 +714,15 @@
           updateHUD();
         }
       } else {
-        e.x += (dx / dist) * e.speed * dt;
-        e.y += (dy / dist) * e.speed * dt;
+        e.x += (dx / dist) * step;
+        e.y += (dy / dist) * step;
       }
     }
 
-    // Tower targeting and firing
+    // Tower targeting and trap cooldowns
     for (const t of state.towers) {
-      t.cooldown -= dt;
+      if (t.cooldown > 0) t.cooldown -= dt;
+      if (t.type !== "tower") continue;
       if (t.cooldown > 0) continue;
 
       let target = null;
@@ -1059,10 +1138,51 @@
   function drawTower(t) {
     const x = t.c * TILE;
     const y = t.r * TILE;
-    // Shadow
+    if (t.type === "wall") {
+      // Defensive wooden palisade wall
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillRect(x + 1, y + 12, 14, 3);
+      ctx.fillStyle = "#5c3b20";
+      ctx.fillRect(x + 2, y + 5, 12, 9);
+      ctx.fillStyle = "#8a5a34";
+      ctx.fillRect(x + 3, y + 3, 3, 10);
+      ctx.fillRect(x + 7, y + 2, 3, 11);
+      ctx.fillRect(x + 11, y + 3, 3, 10);
+      ctx.fillStyle = "#3f2816";
+      ctx.fillRect(x + 2, y + 8, 12, 2);
+      return;
+    }
+    if (t.type === "barrier") {
+      // Heavy stone road barrier
+      ctx.fillStyle = "rgba(0,0,0,0.26)";
+      ctx.fillRect(x + 1, y + 11, 14, 4);
+      ctx.fillStyle = "#5f646c";
+      ctx.fillRect(x + 1, y + 5, 14, 8);
+      ctx.fillStyle = "#9aa0a8";
+      ctx.fillRect(x + 2, y + 6, 5, 4);
+      ctx.fillRect(x + 8, y + 6, 6, 4);
+      ctx.fillStyle = "#7c828a";
+      ctx.fillRect(x + 3, y + 10, 10, 2);
+      return;
+    }
+    if (t.type === "trap") {
+      // Road spike trap
+      ctx.fillStyle = "#4f4a44";
+      ctx.fillRect(x + 2, y + 4, 12, 8);
+      ctx.fillStyle = "#d9dee3";
+      ctx.fillRect(x + 4, y + 6, 2, 3);
+      ctx.fillRect(x + 7, y + 5, 2, 4);
+      ctx.fillRect(x + 10, y + 6, 2, 3);
+      // Tiny charge dots
+      ctx.fillStyle = "#e5b84b";
+      for (let i = 0; i < t.charges; i++) {
+        ctx.fillRect(x + 4 + i * 3, y + 13, 2, 1);
+      }
+      return;
+    }
+    // Arrow tower
     ctx.fillStyle = "rgba(0,0,0,0.28)";
     ctx.fillRect(x + 2, y + 13, 12, 3);
-    // Wooden & stone archer tower
     ctx.fillStyle = "#6b7078";
     ctx.fillRect(x + 3, y + 5, 10, 9);
     ctx.fillStyle = "#9aa0a8";
@@ -1114,13 +1234,14 @@
     // Placement highlight
     if (state.hoverTile && !state.gameOver) {
       const { c, r } = state.hoverTile;
-      const valid = canBuildAt(c, r) && state.gold >= TOWER_COST;
+      const def = STRUCTURES[selectedStructure];
+      const valid = canBuildAt(c, r, selectedStructure) && state.gold >= def.cost;
       ctx.fillStyle = valid ? "rgba(122, 230, 102, 0.35)" : "rgba(220, 70, 60, 0.35)";
       ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
       ctx.strokeStyle = valid ? "#b9ffad" : "#ff9b94";
       ctx.lineWidth = 1;
       ctx.strokeRect(c * TILE + 0.5, r * TILE + 0.5, TILE - 1, TILE - 1);
-      if (valid) {
+      if (valid && selectedStructure === "tower") {
         ctx.beginPath();
         ctx.arc(c * TILE + 8, r * TILE + 8, 64, 0, Math.PI * 2);
         ctx.strokeStyle = "rgba(255,255,255,0.18)";
