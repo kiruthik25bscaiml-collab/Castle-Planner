@@ -38,7 +38,10 @@
   const levelEl = document.getElementById("levelValue");
   const hpEl = document.getElementById("hpValue");
   const goldEl = document.getElementById("goldValue");
+  const scoreEl = document.getElementById("scoreValue");
   const waveEl = document.getElementById("waveValue");
+  const enemyCountEl = document.getElementById("enemyCountValue");
+  const timerEl = document.getElementById("timerValue");
   const fpsEl = document.getElementById("fpsValue");
   const statusBadge = document.getElementById("statusBadge");
   const hintText = document.getElementById("hintText");
@@ -510,6 +513,7 @@
     hp: 20,
     maxHp: 20,
     gold: 120,
+    score: 0,
     wave: 0,
     paused: false,
     speed: 1,
@@ -535,6 +539,7 @@
       hp: lvl.hp,
       maxHp: lvl.hp,
       gold: lvl.gold,
+      score: 0,
       wave: 0,
       paused: false,
       speed: 1,
@@ -579,11 +584,21 @@
     hintText.textContent = `Level ${selectedLevel} complete! Earned ${stars}/3 stars.`;
   }
 
+  function formatTime(secs) {
+    const s = Math.max(0, Math.floor(secs));
+    const m = Math.floor(s / 60);
+    return `${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }
+
   function updateHUD() {
+    const lvl = LEVELS[selectedLevel];
     levelEl.textContent = selectedLevel;
-    hpEl.textContent = state.hp;
+    hpEl.textContent = `${state.hp}/${state.maxHp}`;
     goldEl.textContent = selectedLevel === 2 ? `${state.gold}/120` : state.gold;
-    waveEl.textContent = state.wave;
+    scoreEl.textContent = state.score || 0;
+    waveEl.textContent = `${state.wave}/${lvl.maxWaves}`;
+    enemyCountEl.textContent = state.enemies.length + state.spawnQueue.length;
+    timerEl.textContent = formatTime(state.time);
     // Update live level-scaled costs & highlight unaffordable structures
     buildBtns.forEach((btn) => {
       const type = btn.dataset.structure;
@@ -924,6 +939,7 @@
           if (s.charges <= 0) state.towers.splice(j, 1);
           if (e.hp <= 0) {
             state.gold += e.reward;
+            state.score = (state.score || 0) + e.reward * 10;
             spawnParticles(e.x, e.y, "#6ec24f", 8);
             state.enemies.splice(i, 1);
             updateHUD();
@@ -1044,6 +1060,7 @@
           hit = true;
           if (e.hp <= 0) {
             state.gold += e.reward;
+            state.score = (state.score || 0) + e.reward * 10;
             spawnParticles(e.x, e.y, "#6ec24f", 8);
             state.enemies.splice(j, 1);
             updateHUD();
@@ -1722,6 +1739,8 @@
     fpsTimer += rawDt;
     if (fpsTimer >= 0.5) {
       fpsEl.textContent = Math.round(frames / fpsTimer);
+      timerEl.textContent = formatTime(state.time);
+      enemyCountEl.textContent = state.enemies.length + state.spawnQueue.length;
       frames = 0;
       fpsTimer = 0;
     }
