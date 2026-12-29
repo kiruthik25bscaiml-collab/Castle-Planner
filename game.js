@@ -441,6 +441,12 @@
     hpEl.textContent = state.hp;
     goldEl.textContent = state.gold;
     waveEl.textContent = state.wave;
+    // Highlight unaffordable structures in the build bar
+    buildBtns.forEach((btn) => {
+      const def = STRUCTURES[btn.dataset.structure];
+      if (!def) return;
+      btn.classList.toggle("unaffordable", state.gold < def.cost);
+    });
     if (state.gameOver) {
       statusBadge.textContent = "DEFEAT";
       statusBadge.className = "badge gameover";
@@ -560,7 +566,9 @@
       return;
     }
     if (state.gold < def.cost) {
-      hintText.textContent = `Need ${def.cost} gold to place ${def.name}.`;
+      hintText.textContent = `Not enough gold! Need ${def.cost}g for ${def.name} (you have ${state.gold}g).`;
+      goldEl.classList.add("gold-flash");
+      setTimeout(() => goldEl.classList.remove("gold-flash"), 450);
       playTone(200, 0.08, "square", 0.07);
       return;
     }
