@@ -43,7 +43,9 @@
   const statusBadge = document.getElementById("statusBadge");
   const hintText = document.getElementById("hintText");
   const waveBtn = document.getElementById("waveBtn");
+  const routesBtn = document.getElementById("routesBtn");
   const pauseBtn = document.getElementById("pauseBtn");
+  let showRoutes = true;
   const speedBtn = document.getElementById("speedBtn");
   const resetBtn = document.getElementById("resetBtn");
   const defeatOverlay = document.getElementById("defeatOverlay");
@@ -469,7 +471,8 @@
     playTone(220, 0.16, "sawtooth", 0.08);
     const count = 4 + state.wave * 2;
     for (let i = 0; i < count; i++) {
-      const routeIdx = i % ROUTES.length;
+      // Enemy AI chooses a valid attack route toward the central castle
+      const routeIdx = Math.floor(Math.random() * ROUTES.length);
       const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale);
       state.spawnQueue.push({
         routeIdx,
@@ -486,6 +489,11 @@
 
   // Controls
   waveBtn.addEventListener("click", startWave);
+  routesBtn.addEventListener("click", () => {
+    showRoutes = !showRoutes;
+    routesBtn.textContent = showRoutes ? "Routes: ON" : "Routes: OFF";
+    playTone(showRoutes ? 520 : 360, 0.05, "triangle", 0.08);
+  });
   pauseBtn.addEventListener("click", () => {
     state.paused = !state.paused;
     pauseBtn.textContent = state.paused ? "Resume" : "Pause";
@@ -1224,6 +1232,62 @@
     ctx.fillRect(x - 5, y - 9, Math.ceil(10 * ratio), 2);
   }
 
+  // Draw animated dotted route prediction lines & directional arrows
+  const ROUTE_COLORS = [
+    "rgba(255, 196, 86, 0.85)",  // West route (amber)
+    "rgba(255, 112, 92, 0.85)",  // North-East route (coral)
+    "rgba(255, 158, 74, 0.85)",  // South-East route (orange)
+  ];
+
+  function drawPredictedRoutes() {
+    if (!showRoutes) return;
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = -(state.time * 18);
+
+    ROUTES.forEach((route, idx) => {
+      const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      route.forEach((wp, i) => {
+        const px = wp.c * TILE + TILE / 2;
+        const py = wp.r * TILE + TILE / 2;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Draw directional arrow markers along each segment
+      ctx.fillStyle = color;
+      for (let i = 0; i < route.length - 1; i++) {
+        const a = route[i];
+        const b = route[i + 1];
+        const ax = a.c * TILE + TILE / 2;
+        const ay = a.r * TILE + TILE / 2;
+        const bx = b.c * TILE + TILE / 2;
+        const by = b.r * TILE + TILE / 2;
+        const mx = Math.round((ax + bx) / 2);
+        const my = Math.round((ay + by) / 2);
+        const ang = Math.atan2(by - ay, bx - ax);
+
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(4, 0);
+        ctx.lineTo(-3, -3);
+        ctx.lineTo(-3, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -1235,6 +1299,7 @@
     }
 
     drawGrassAndRoads();
+    drawPredictedRoutes();
     drawCastle();
     DECORATIONS.forEach(drawDecoration);
     TREES.forEach(drawTree);
