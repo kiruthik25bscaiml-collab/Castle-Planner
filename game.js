@@ -464,6 +464,13 @@
     }
   }
 
+  // Enemy type archetypes with distinct speed, HP, damage & gold reward
+  const ENEMY_TYPES = {
+    scout:   { name: "Scout",   hpMul: 0.7,  spdMul: 1.45, dmg: 1, reward: 10, color: "#4e8c9e", head: "#d4b483" },
+    footman: { name: "Footman", hpMul: 1.0,  spdMul: 1.0,  dmg: 1, reward: 12, color: "#8a2b2b", head: "#4d7c34" },
+    brute:   { name: "Brute",   hpMul: 2.1,  spdMul: 0.68, dmg: 2, reward: 20, color: "#3d3b42", head: "#7c3030" },
+  };
+
   function startWave() {
     if (state.gameOver) return;
     const lvl = LEVELS[selectedLevel];
@@ -473,17 +480,24 @@
     for (let i = 0; i < count; i++) {
       // Enemy AI chooses a valid attack route toward the central castle
       const routeIdx = Math.floor(Math.random() * ROUTES.length);
-      const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale);
+      // Mix enemy types as waves escalate
+      let kind = "footman";
+      if (state.wave >= 2 && i % 4 === 1) kind = "scout";
+      if (state.wave >= 2 && i % 5 === 4) kind = "brute";
+      const et = ENEMY_TYPES[kind];
+      const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale * et.hpMul);
       state.spawnQueue.push({
+        kind,
         routeIdx,
         hp: baseHp,
         maxHp: baseHp,
-        speed: 24 + lvl.speedBonus + Math.min(state.wave * 2, 16),
-        reward: 10 + state.wave,
+        speed: (24 + lvl.speedBonus + Math.min(state.wave * 2, 16)) * et.spdMul,
+        damage: et.dmg,
+        reward: et.reward + Math.floor(state.wave / 2),
       });
     }
     state.spawnTimer = 0.2;
-    hintText.textContent = `Wave ${state.wave} marching from the eastern entry routes!`;
+    hintText.textContent = `Wave ${state.wave} marching from the designated entry points!`;
     updateHUD();
   }
 
@@ -591,6 +605,8 @@
       cooldown: 0,
       fireRate: 0.75,
       charges: selectedStructure === "trap" ? 3 : 0,
+      hp: selectedStructure === "barrier" ? 60 : selectedStructure === "wall" ? 80 : 0,
+      maxHp: selectedStructure === "barrier" ? 60 : selectedStructure === "wall" ? 80 : 0,
     });
     playTone(540, 0.08, "triangle", 0.1);
     spawnParticles(tile.c * TILE + 8, tile.r * TILE + 8, "#d9c39b", 8);
@@ -654,6 +670,7 @@
         const next = state.spawnQueue.shift();
         const start = ROUTES[next.routeIdx][0];
         state.enemies.push({
+          kind: next.kind || "footman",
           routeIdx: next.routeIdx,
           wpIdx: 1,
           x: start.c * TILE + TILE / 2,
@@ -661,7 +678,9 @@
           hp: next.hp,
           maxHp: next.maxHp,
           speed: next.speed,
+          damage: next.damage || 1,
           reward: next.reward,
+          attackTimer: 0,
           bobOffset: Math.random() * Math.PI * 2,
         });
         state.spawnTimer = 0.75;
@@ -679,13 +698,15 @@
       const dy = ty - e.y;
       const dist = Math.hypot(dx, dy);
 
-      // Compute speed multiplier from nearby stone barriers or defensive walls
+      // Compute speed multiplier, trap triggers, and barrier-attack behavior
       let speedMult = 1;
+      let blockedByBarrier = null;
       for (let j = state.towers.length - 1; j >= 0; j--) {
         const s = state.towers[j];
         const sd = Math.hypot(s.x - e.x, s.y - e.y);
-        if (s.type === "barrier" && sd < 12) {
-          speedMult = Math.min(speedMult, 0.45);
+        if (s.type === "barrier" && sd < 10) {
+          blockedByBarrier = { structure: s, index: j };
+          speedMult = 0;
         } else if (s.type === "wall" && sd < 22) {
           speedMult = Math.min(speedMult, 0.72);
         } else if (s.type === "trap" && sd < 9 && s.cooldown <= 0) {
@@ -707,6 +728,23 @@
       }
       if (e.dead) continue;
 
+      // Enemy attacks blocking barrier until it breaks
+      if (blockedByBarrier) {
+        e.attackTimer = (e.attackTimer || 0) - dt;
+        if (e.attackTimer <= 0) {
+          e.attackTimer = 0.75;
+          const b = blockedByBarrier.structure;
+          b.hp -= e.damage * 10;
+          spawnParticles(b.x, b.y, "#aeb4bc", 5);
+          playTone(170, 0.06, "square", 0.06);
+          if (b.hp <= 0) {
+            spawnParticles(b.x, b.y, "#6c727a", 12);
+            state.towers.splice(blockedByBarrier.index, 1);
+          }
+        }
+        continue;
+      }
+
       const step = e.speed * speedMult * dt;
       if (dist <= step + 1) {
         e.x = tx;
@@ -714,7 +752,7 @@
         e.wpIdx += 1;
         if (e.wpIdx >= route.length) {
           state.enemies.splice(i, 1);
-          state.hp = Math.max(0, state.hp - 1);
+          state.hp = Math.max(0, state.hp - (e.damage || 1));
           state.hitFlash = 0.22;
           state.shakeTimer = 0.16;
           playTone(130, 0.14, "sawtooth", 0.14);
@@ -1179,6 +1217,14 @@
       ctx.fillRect(x + 8, y + 6, 6, 4);
       ctx.fillStyle = "#7c828a";
       ctx.fillRect(x + 3, y + 10, 10, 2);
+      // Barrier HP bar when damaged
+      if (t.maxHp > 0 && t.hp < t.maxHp) {
+        const ratio = Math.max(0, t.hp / t.maxHp);
+        ctx.fillStyle = "#1c1916";
+        ctx.fillRect(x + 2, y + 1, 12, 2);
+        ctx.fillStyle = ratio > 0.45 ? "#6be053" : "#e05343";
+        ctx.fillRect(x + 2, y + 1, Math.ceil(12 * ratio), 2);
+      }
       return;
     }
     if (t.type === "trap") {
@@ -1210,26 +1256,30 @@
   }
 
   function drawEnemy(e) {
-    const bob = Math.round(Math.sin(state.time * 10 + e.bobOffset));
+    const et = ENEMY_TYPES[e.kind] || ENEMY_TYPES.footman;
+    const isBrute = e.kind === "brute";
+    const isScout = e.kind === "scout";
+    const bob = Math.round(Math.sin(state.time * (isScout ? 14 : 10) + e.bobOffset));
     const x = Math.round(e.x);
     const y = Math.round(e.y) + bob;
     // Shadow
     ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.fillRect(x - 4, y + 4 - bob, 8, 2);
-    // Goblin footman sprite
-    ctx.fillStyle = "#4d7c34";
-    ctx.fillRect(x - 3, y - 5, 6, 4); // head
-    ctx.fillStyle = "#8a2b2b";
-    ctx.fillRect(x - 4, y - 1, 8, 5); // tunic
+    ctx.fillRect(x - (isBrute ? 5 : 4), y + 4 - bob, isBrute ? 10 : 8, 2);
+    // Sprite by enemy type
+    ctx.fillStyle = et.head;
+    ctx.fillRect(x - (isBrute ? 4 : 3), y - (isBrute ? 6 : 5), isBrute ? 8 : 6, isBrute ? 5 : 4);
+    ctx.fillStyle = et.color;
+    ctx.fillRect(x - (isBrute ? 5 : 4), y - 1, isBrute ? 10 : 8, 5);
     ctx.fillStyle = "#2b241d";
     ctx.fillRect(x - 3, y + 4, 2, 2);
     ctx.fillRect(x + 1, y + 4, 2, 2);
     // Tiny HP bar
     const ratio = Math.max(0, e.hp / e.maxHp);
+    const bw = isBrute ? 12 : 10;
     ctx.fillStyle = "#1c1916";
-    ctx.fillRect(x - 5, y - 9, 10, 2);
+    ctx.fillRect(x - bw / 2, y - 9, bw, 2);
     ctx.fillStyle = ratio > 0.45 ? "#6be053" : "#e05343";
-    ctx.fillRect(x - 5, y - 9, Math.ceil(10 * ratio), 2);
+    ctx.fillRect(x - bw / 2, y - 9, Math.ceil(bw * ratio), 2);
   }
 
   // Draw animated dotted route prediction lines & directional arrows
