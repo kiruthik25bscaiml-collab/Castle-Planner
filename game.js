@@ -793,6 +793,7 @@
         const dx = target.x - t.x;
         const dy = target.y - (t.y - 6);
         const len = Math.hypot(dx, dy) || 1;
+        playTone(680, 0.04, "triangle", 0.05);
         state.projectiles.push({
           x: t.x,
           y: t.y - 6,
@@ -1375,10 +1376,19 @@
     state.towers.forEach(drawTower);
     state.enemies.forEach(drawEnemy);
 
-    // Arrows
-    ctx.fillStyle = "#f7eed6";
+    // Angled arrows with fletching tail
     for (const p of state.projectiles) {
-      ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 2);
+      const ang = Math.atan2(p.vy, p.vx);
+      ctx.save();
+      ctx.translate(Math.round(p.x), Math.round(p.y));
+      ctx.rotate(ang);
+      ctx.fillStyle = "#5c3b20";
+      ctx.fillRect(-3, 0, 5, 1);
+      ctx.fillStyle = "#f7eed6";
+      ctx.fillRect(2, 0, 2, 1);
+      ctx.fillStyle = "#d9dee3";
+      ctx.fillRect(-4, -1, 1, 3);
+      ctx.restore();
     }
 
     // Particles
