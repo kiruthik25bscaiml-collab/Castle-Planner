@@ -611,11 +611,13 @@
     }
   }
 
-  // Enemy type archetypes with distinct speed, HP, damage & gold reward
+  // Enemy type archetypes with distinct speed, HP, armor, damage & gold reward
   const ENEMY_TYPES = {
-    scout:   { name: "Scout",   hpMul: 0.7,  spdMul: 1.45, dmg: 1, reward: 10, color: "#4e8c9e", head: "#d4b483" },
-    footman: { name: "Footman", hpMul: 1.0,  spdMul: 1.0,  dmg: 1, reward: 12, color: "#8a2b2b", head: "#4d7c34" },
-    brute:   { name: "Brute",   hpMul: 2.1,  spdMul: 0.68, dmg: 2, reward: 20, color: "#3d3b42", head: "#7c3030" },
+    scout:   { name: "Scout",   hpMul: 0.65, spdMul: 1.50, dmg: 1, armor: 0.0, reward: 10, color: "#4e8c9e", head: "#d4b483" },
+    footman: { name: "Footman", hpMul: 1.0,  spdMul: 1.0,  dmg: 1, armor: 0.0, reward: 12, color: "#8a2b2b", head: "#4d7c34" },
+    armored: { name: "Armored", hpMul: 1.9,  spdMul: 0.82, dmg: 2, armor: 0.3, reward: 18, color: "#4b5d78", head: "#b8c2cc" },
+    siege:   { name: "Siege",   hpMul: 3.2,  spdMul: 0.55, dmg: 3, armor: 0.2, reward: 30, color: "#6b4423", head: "#3b3a3a" },
+    brute:   { name: "Brute",   hpMul: 2.1,  spdMul: 0.68, dmg: 2, armor: 0.1, reward: 20, color: "#3d3b42", head: "#7c3030" },
   };
 
   function startWave() {
@@ -630,9 +632,17 @@
       // Enemy AI chooses a valid attack route toward the central castle
       const routeIdx = Math.floor(Math.random() * ROUTES.length);
       let kind = "footman";
-      if (state.wave === 2 && i % 3 === 1) kind = "scout";
-      if (state.wave >= 3 && i % 4 === 1) kind = "scout";
-      if (state.wave >= 3 && i % 4 === 3) kind = "brute";
+      if (selectedLevel === 1) {
+        if (state.wave === 2 && i % 3 === 1) kind = "scout";
+        if (state.wave >= 3 && i % 4 === 1) kind = "scout";
+        if (state.wave >= 3 && i % 4 === 3) kind = "brute";
+      } else {
+        // Level 2 & 3 feature Scouts, Armored Soldiers & powerful Siege Units
+        if (i % 4 === 0) kind = "scout";
+        else if (state.wave >= 2 && i % 4 === 2) kind = "armored";
+        else if (state.wave >= 3 && i === count - 1) kind = "siege";
+        else if (state.wave >= 2 && i % 5 === 4) kind = "brute";
+      }
       const et = ENEMY_TYPES[kind];
       const baseHp = Math.round((24 + state.wave * 10) * lvl.hpScale * et.hpMul);
       state.spawnQueue.push({
@@ -1027,8 +1037,10 @@
       for (let j = state.enemies.length - 1; j >= 0; j--) {
         const e = state.enemies[j];
         if (Math.hypot(e.x - p.x, e.y - p.y) < 7) {
-          e.hp -= p.damage;
-          spawnParticles(p.x, p.y, "#f3e8d2", 3);
+          const et = ENEMY_TYPES[e.kind] || ENEMY_TYPES.footman;
+          const dealt = Math.max(1, Math.round(p.damage * (1 - (et.armor || 0))));
+          e.hp -= dealt;
+          spawnParticles(p.x, p.y, et.armor > 0 ? "#b8d0eb" : "#f3e8d2", 3);
           hit = true;
           if (e.hp <= 0) {
             state.gold += e.reward;
@@ -1484,25 +1496,46 @@
 
   function drawEnemy(e) {
     const et = ENEMY_TYPES[e.kind] || ENEMY_TYPES.footman;
-    const isBrute = e.kind === "brute";
+    const isBrute = e.kind === "brute" || e.kind === "armored";
+    const isSiege = e.kind === "siege";
     const isScout = e.kind === "scout";
-    const bob = Math.round(Math.sin(state.time * (isScout ? 14 : 10) + e.bobOffset));
+    const bob = isSiege ? 0 : Math.round(Math.sin(state.time * (isScout ? 14 : 10) + e.bobOffset));
     const x = Math.round(e.x);
     const y = Math.round(e.y) + bob;
-    // Shadow
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.fillRect(x - (isBrute ? 5 : 4), y + 4 - bob, isBrute ? 10 : 8, 2);
-    // Sprite by enemy type
-    ctx.fillStyle = et.head;
-    ctx.fillRect(x - (isBrute ? 4 : 3), y - (isBrute ? 6 : 5), isBrute ? 8 : 6, isBrute ? 5 : 4);
-    ctx.fillStyle = et.color;
-    ctx.fillRect(x - (isBrute ? 5 : 4), y - 1, isBrute ? 10 : 8, 5);
-    ctx.fillStyle = "#2b241d";
-    ctx.fillRect(x - 3, y + 4, 2, 2);
-    ctx.fillRect(x + 1, y + 4, 2, 2);
+
+    if (isSiege) {
+      // Wheeled wooden battering ram sprite
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fillRect(x - 7, y + 4, 14, 3);
+      ctx.fillStyle = "#6b4423";
+      ctx.fillRect(x - 6, y - 4, 12, 8);
+      ctx.fillStyle = "#3b3a3a";
+      ctx.fillRect(x - 8, y - 1, 16, 3); // iron ram beam
+      ctx.fillStyle = "#2b2016";
+      ctx.fillRect(x - 5, y + 3, 3, 3); // wheels
+      ctx.fillRect(x + 2, y + 3, 3, 3);
+    } else {
+      // Shadow
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.fillRect(x - (isBrute ? 5 : 4), y + 4 - bob, isBrute ? 10 : 8, 2);
+      // Sprite by enemy type
+      ctx.fillStyle = et.head;
+      ctx.fillRect(x - (isBrute ? 4 : 3), y - (isBrute ? 6 : 5), isBrute ? 8 : 6, isBrute ? 5 : 4);
+      ctx.fillStyle = et.color;
+      ctx.fillRect(x - (isBrute ? 5 : 4), y - 1, isBrute ? 10 : 8, 5);
+      // Shield glint for Armored Soldiers
+      if (e.kind === "armored") {
+        ctx.fillStyle = "#c8d6e5";
+        ctx.fillRect(x + 3, y - 2, 2, 5);
+      }
+      ctx.fillStyle = "#2b241d";
+      ctx.fillRect(x - 3, y + 4, 2, 2);
+      ctx.fillRect(x + 1, y + 4, 2, 2);
+    }
+
     // Tiny HP bar
     const ratio = Math.max(0, e.hp / e.maxHp);
-    const bw = isBrute ? 12 : 10;
+    const bw = isSiege ? 16 : isBrute ? 12 : 10;
     ctx.fillStyle = "#1c1916";
     ctx.fillRect(x - bw / 2, y - 9, bw, 2);
     ctx.fillStyle = ratio > 0.45 ? "#6be053" : "#e05343";
